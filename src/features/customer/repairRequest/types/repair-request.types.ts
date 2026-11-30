@@ -21,6 +21,23 @@ export interface Shopkeeper {
   averageRating: number;
 }
 
+export interface TechnicianDetails {
+  name?: string;
+  companyName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+}
+
+export interface TechnicianRecord {
+  _id: string;
+  name: string;
+  companyName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+}
+
 export interface RepairRequestPayload {
   firstName: string;
   email: string;
@@ -30,6 +47,8 @@ export interface RepairRequestPayload {
   IMEINumber?: string;
   description: string;
   technician?: string;
+  technicianId?: string;
+  technicianDetails?: TechnicianDetails;
   status?: string;
   category?: string;
   brand?: string;
@@ -134,6 +153,8 @@ export interface RepairRequest {
   IMEINumber?: string;
   description: string;
   technician?: string;
+  technicianId?: string;
+  technicianDetails?: TechnicianDetails;
   status: RepairRequestStatus;
   images?: { public_id: string; url: string }[];
   timeline?: unknown[];

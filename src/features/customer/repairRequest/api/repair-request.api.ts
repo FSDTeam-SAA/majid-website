@@ -4,6 +4,8 @@ import {
   RepairRequest,
   RepairRequestPayload,
   Shopkeeper,
+  TechnicianDetails,
+  TechnicianRecord,
 } from "../types/repair-request.types";
 
 export const getShopkeepers = async (params?: {
@@ -31,6 +33,15 @@ export const createRepairRequest = async (
 
   if (payload.technician) {
     formData.append("technician", payload.technician);
+  }
+  if (payload.technicianId) {
+    formData.append("technicianId", payload.technicianId);
+  }
+  if (payload.technicianDetails) {
+    formData.append(
+      "technicianDetails",
+      JSON.stringify(payload.technicianDetails),
+    );
   }
 
   if (payload.status) {
@@ -72,6 +83,20 @@ export const createRepairRequest = async (
 
 export const getTechnicians = async (): Promise<ApiResponse<string[]>> => {
   const response = await api.get("/repair-requests/technicians");
+  return response.data;
+};
+
+export const getSavedTechnicians = async (): Promise<
+  ApiResponse<TechnicianRecord[]>
+> => {
+  const response = await api.get("/technicians");
+  return response.data;
+};
+
+export const createSavedTechnician = async (
+  payload: TechnicianDetails & { name: string },
+): Promise<ApiResponse<TechnicianRecord>> => {
+  const response = await api.post("/technicians/create", payload);
   return response.data;
 };
 

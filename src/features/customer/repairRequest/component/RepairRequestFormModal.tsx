@@ -56,9 +56,14 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   useCreateRepairRequest,
-  useRepairTechnicians,
+  useCreateSavedTechnician,
+  useSavedTechnicians,
 } from "../hooks/useRepairRequest";
-import { RepairRequest, Shopkeeper } from "../types/repair-request.types";
+import {
+  RepairRequest,
+  Shopkeeper,
+  TechnicianRecord,
+} from "../types/repair-request.types";
 
 interface SelectedIssue {
   category: string;
@@ -177,8 +182,12 @@ export function RepairRequestFormModal({
 
   const createRepairRequest = useCreateRepairRequest();
   const createCustomer = useCreateCustomer();
-  const { data: techniciansData } = useRepairTechnicians(isOpen);
-  const technicians = techniciansData?.data || [];
+  const createSavedTechnician = useCreateSavedTechnician();
+  const { data: savedTechniciansData } = useSavedTechnicians(isOpen);
+  const savedTechnicians: TechnicianRecord[] = useMemo(
+    () => savedTechniciansData?.data || [],
+    [savedTechniciansData?.data],
+  );
 
   // Step state: 1 to 5
   const [currentStep, setCurrentStep] = useState(1);
@@ -229,7 +238,22 @@ export function RepairRequestFormModal({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+
+  // Step 5: Technician Details
+  const [selectedTechnician, setSelectedTechnician] =
+    useState<TechnicianRecord | null>(null);
+  const [technicianSearch, setTechnicianSearch] = useState("");
+  const [showNewTechnicianForm, setShowNewTechnicianForm] = useState(false);
+  const [newTechName, setNewTechName] = useState("");
+  const [newTechCompany, setNewTechCompany] = useState("");
+  const [newTechPhone, setNewTechPhone] = useState("");
+  const [newTechEmail, setNewTechEmail] = useState("");
+  const [newTechAddress, setNewTechAddress] = useState("");
   const [technician, setTechnician] = useState("");
+  const [techCompany, setTechCompany] = useState("");
+  const [techPhone, setTechPhone] = useState("");
+  const [techEmail, setTechEmail] = useState("");
+  const [techAddress, setTechAddress] = useState("");
 
   // Compatible parts for active issue
   const { data: compatiblePartsData } = useCompatibleParts(
@@ -252,6 +276,15 @@ export function RepairRequestFormModal({
       return hay.includes(q);
     });
   }, [customers, customerSearch]);
+
+  const filteredTechnicians = useMemo(() => {
+    const q = technicianSearch.trim().toLowerCase();
+    if (!q) return savedTechnicians;
+    return savedTechnicians.filter((t) => {
+      const hay = `${t.name} ${t.companyName || ""} ${t.phone || ""} ${t.email || ""} ${t.address || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [savedTechnicians, technicianSearch]);
 
   // Handle Photo selection
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -368,6 +401,47 @@ export function RepairRequestFormModal({
     }
   };
 
+  const handleSaveInlineTechnician = async () => {
+    if (!newTechName.trim()) {
+      toast.error("Please enter technician name");
+      return;
+    }
+    try {
+      const createdRes: any = await createSavedTechnician.mutateAsync({
+        name: newTechName.trim(),
+        companyName: newTechCompany.trim(),
+        phone: newTechPhone.trim(),
+        email: newTechEmail.trim(),
+        address: newTechAddress.trim(),
+      });
+      const createdTech: TechnicianRecord | undefined =
+        createdRes?.data || createdRes;
+      if (createdTech && createdTech._id) {
+        setSelectedTechnician(createdTech);
+        setTechnician(createdTech.name || newTechName.trim());
+        setTechCompany(createdTech.companyName || newTechCompany.trim());
+        setTechPhone(createdTech.phone || newTechPhone.trim());
+        setTechEmail(createdTech.email || newTechEmail.trim());
+        setTechAddress(createdTech.address || newTechAddress.trim());
+      } else {
+        setTechnician(newTechName.trim());
+        setTechCompany(newTechCompany.trim());
+        setTechPhone(newTechPhone.trim());
+        setTechEmail(newTechEmail.trim());
+        setTechAddress(newTechAddress.trim());
+      }
+      setNewTechName("");
+      setNewTechCompany("");
+      setNewTechPhone("");
+      setNewTechEmail("");
+      setNewTechAddress("");
+      setShowNewTechnicianForm(false);
+      toast.success("Technician saved and selected");
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to save technician");
+    }
+  };
+
   // Submit Handler
   const handleSubmit = async () => {
     if (!selectedDevice) {
@@ -464,7 +538,22 @@ export function RepairRequestFormModal({
         serialNumber: cleanSerial || undefined,
         serialType: serialMode,
         description: description || "Repair diagnostic requested",
-        technician: technician || undefined,
+        technician: technician.trim() || undefined,
+        technicianId: selectedTechnician?._id || undefined,
+        technicianDetails:
+          technician.trim() ||
+          techCompany.trim() ||
+          techPhone.trim() ||
+          techEmail.trim() ||
+          techAddress.trim()
+            ? {
+                name: technician.trim(),
+                companyName: techCompany.trim(),
+                phone: techPhone.trim(),
+                email: techEmail.trim(),
+                address: techAddress.trim(),
+              }
+            : undefined,
         category,
         brand: selectedDevice.brand,
         modelName: selectedDevice.modelName,
@@ -1464,6 +1553,191 @@ export function RepairRequestFormModal({
                     placeholder="john@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground focus:outline-none focus:border-[#10B981]"
+                  />
+                </div>
+              </div>
+
+              {/* Technician Details Form: Search Existing + Quick Create + Editable Fields */}
+              <div className="p-4 rounded-2xl bg-surface border border-border space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-black uppercase text-muted-foreground tracking-wider">
+                    Technician Selection &amp; Details (Optional)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewTechnicianForm((v) => !v)}
+                    className="text-xs font-bold text-[#10B981] hover:underline flex items-center gap-1"
+                  >
+                    <Plus size={13} />{" "}
+                    {showNewTechnicianForm ? "Cancel New" : "New Technician"}
+                  </button>
+                </div>
+
+                {showNewTechnicianForm && (
+                  <div className="p-3.5 rounded-xl bg-card border border-[#10B981]/40 space-y-3">
+                    <p className="text-xs font-bold text-foreground">
+                      Create &amp; Link Technician Record
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="text"
+                        placeholder="Technician Name *"
+                        value={newTechName}
+                        onChange={(e) => setNewTechName(e.target.value)}
+                        className="px-3 py-2 rounded-lg bg-surface border border-border text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Company Name"
+                        value={newTechCompany}
+                        onChange={(e) => setNewTechCompany(e.target.value)}
+                        className="px-3 py-2 rounded-lg bg-surface border border-border text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Phone Number"
+                        value={newTechPhone}
+                        onChange={(e) => setNewTechPhone(e.target.value)}
+                        className="px-3 py-2 rounded-lg bg-surface border border-border text-xs"
+                      />
+                      <input
+                        type="email"
+                        placeholder="Email Address"
+                        value={newTechEmail}
+                        onChange={(e) => setNewTechEmail(e.target.value)}
+                        className="px-3 py-2 rounded-lg bg-surface border border-border text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Technician Address"
+                        value={newTechAddress}
+                        onChange={(e) => setNewTechAddress(e.target.value)}
+                        className="sm:col-span-2 px-3 py-2 rounded-lg bg-surface border border-border text-xs"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={createSavedTechnician.isPending}
+                      onClick={handleSaveInlineTechnician}
+                      className="bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold rounded-full"
+                    >
+                      {createSavedTechnician.isPending
+                        ? "Saving..."
+                        : "Save & Select Technician"}
+                    </Button>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {savedTechnicians.length > 0 && (
+                    <div className="relative">
+                      <Search
+                        size={14}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Search existing technician by name, company, phone, email..."
+                        value={technicianSearch}
+                        onChange={(e) => setTechnicianSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground focus:outline-none focus:border-[#10B981]"
+                      />
+                    </div>
+                  )}
+                  <select
+                    value={selectedTechnician?._id || ""}
+                    onChange={(e) => {
+                      const found = savedTechnicians.find(
+                        (t) => t._id === e.target.value,
+                      );
+                      if (found) {
+                        setSelectedTechnician(found);
+                        setTechnician(found.name || "");
+                        setTechCompany(found.companyName || "");
+                        setTechPhone(found.phone || "");
+                        setTechEmail(found.email || "");
+                        setTechAddress(found.address || "");
+                      } else {
+                        setSelectedTechnician(null);
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground focus:outline-none focus:border-[#10B981]"
+                  >
+                    <option value="">
+                      -- Select Existing ({filteredTechnicians.length}) or Manual Entry --
+                    </option>
+                    {filteredTechnicians.map((t) => (
+                      <option key={t._id} value={t._id}>
+                        {t.name}
+                        {t.companyName ? ` — ${t.companyName}` : ""}
+                        {t.phone ? ` (${t.phone})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] font-bold text-muted-foreground mb-1 block">
+                      Technician Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Alex Carter"
+                      value={technician}
+                      onChange={(e) => setTechnician(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground focus:outline-none focus:border-[#10B981]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-muted-foreground mb-1 block">
+                      Company Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. FixPro Lab Ltd"
+                      value={techCompany}
+                      onChange={(e) => setTechCompany(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground focus:outline-none focus:border-[#10B981]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-muted-foreground mb-1 block">
+                      Phone Number
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="+44 7700 900456"
+                      value={techPhone}
+                      onChange={(e) => setTechPhone(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground focus:outline-none focus:border-[#10B981]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-muted-foreground mb-1 block">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="tech@company.com"
+                      value={techEmail}
+                      onChange={(e) => setTechEmail(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground focus:outline-none focus:border-[#10B981]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-muted-foreground mb-1 block">
+                    Technician Address
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Street, city, postcode"
+                    value={techAddress}
+                    onChange={(e) => setTechAddress(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-card border border-border text-xs text-foreground focus:outline-none focus:border-[#10B981]"
                   />
                 </div>

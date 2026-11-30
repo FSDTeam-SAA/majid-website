@@ -26,6 +26,8 @@ import {
   Lock,
   Tag,
   Wrench,
+  Building2,
+  MapPin,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -797,6 +799,75 @@ export default function RepairRequestDetails({ id }: { id: string }) {
                       </div>
                     </div>
                   </div>
+
+                  {/* Technician Details Card */}
+                  {(request.technician ||
+                    request.technicianDetails?.name ||
+                    request.technicianDetails?.companyName ||
+                    request.technicianDetails?.phone ||
+                    request.technicianDetails?.email ||
+                    request.technicianDetails?.address) && (
+                    <div className="bg-card border border-border rounded-[28px] p-6 shadow-sm space-y-4">
+                      <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                        <Wrench size={16} className="text-[#10B981]" />
+                        Technician Details
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        {(request.technicianDetails?.name ||
+                          request.technician) && (
+                          <div className="p-3 rounded-xl bg-surface border border-border">
+                            <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
+                              <User size={12} /> Technician Name
+                            </span>
+                            <p className="text-foreground font-bold mt-0.5">
+                              {request.technicianDetails?.name ||
+                                request.technician}
+                            </p>
+                          </div>
+                        )}
+                        {request.technicianDetails?.companyName && (
+                          <div className="p-3 rounded-xl bg-surface border border-border">
+                            <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
+                              <Building2 size={12} /> Company Name
+                            </span>
+                            <p className="text-foreground font-bold mt-0.5">
+                              {request.technicianDetails.companyName}
+                            </p>
+                          </div>
+                        )}
+                        {request.technicianDetails?.phone && (
+                          <div className="p-3 rounded-xl bg-surface border border-border">
+                            <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
+                              <Phone size={12} /> Phone Number
+                            </span>
+                            <p className="text-foreground font-bold mt-0.5">
+                              {request.technicianDetails.phone}
+                            </p>
+                          </div>
+                        )}
+                        {request.technicianDetails?.email && (
+                          <div className="p-3 rounded-xl bg-surface border border-border">
+                            <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
+                              <Mail size={12} /> Email Address
+                            </span>
+                            <p className="text-foreground font-bold mt-0.5">
+                              {request.technicianDetails.email}
+                            </p>
+                          </div>
+                        )}
+                        {request.technicianDetails?.address && (
+                          <div className="p-3 rounded-xl bg-surface border border-border sm:col-span-2">
+                            <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
+                              <MapPin size={12} /> Address
+                            </span>
+                            <p className="text-foreground font-bold mt-0.5">
+                              {request.technicianDetails.address}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Repair Issues Card */}
                   <div className="bg-card border border-border rounded-[28px] p-6 shadow-sm space-y-4">

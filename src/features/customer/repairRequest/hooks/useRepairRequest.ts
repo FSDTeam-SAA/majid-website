@@ -8,6 +8,8 @@ import {
   updateRepairQuoteStatus,
   getShopkeeperRepairRequests,
   getTechnicians,
+  getSavedTechnicians,
+  createSavedTechnician,
   updateRepairRequestStatusByShopkeeper,
   addRepairRequestNote,
   updateRepairReSentQuoteStatus,
@@ -39,6 +41,28 @@ export function useRepairTechnicians(enabled = true) {
     queryKey: ["repair-request-technicians"],
     queryFn: getTechnicians,
     enabled,
+  });
+}
+
+export function useSavedTechnicians(enabled = true) {
+  return useQuery({
+    queryKey: ["saved-technicians"],
+    queryFn: getSavedTechnicians,
+    enabled,
+  });
+}
+
+export function useCreateSavedTechnician() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: createSavedTechnician,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["saved-technicians"] });
+      queryClient.invalidateQueries({
+        queryKey: ["repair-request-technicians"],
+      });
+    },
   });
 }
 
