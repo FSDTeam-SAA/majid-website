@@ -54,6 +54,7 @@ export interface StaffCreationPayload {
   location?: string;
   postalCode?: string;
   referenceFaceUrl?: string;
+  referenceFaceUrls?: string[];
 }
 
 export interface StaffIdVerificationResponse {

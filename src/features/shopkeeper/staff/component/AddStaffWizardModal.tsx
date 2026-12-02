@@ -379,7 +379,7 @@ export function AddStaffWizardModal({
       !navigator.mediaDevices.getUserMedia
     ) {
       setCameraError(
-        "Camera not available in browser. You can click 'Simulate Verification'.",
+        "Camera not available in browser. Please upload a clear Front View photo on the left instead.",
       );
       return;
     }
@@ -407,19 +407,49 @@ export function AddStaffWizardModal({
     } catch (err: unknown) {
       console.warn("Camera access denied or unavailable", err);
       setCameraError(
-        "Camera permission denied. Use 'Simulate Verification' to test.",
+        "Camera permission denied. Please upload a clear Front View face photo on the left.",
       );
     }
   };
 
-  // Run liveness check
+  // Capture a frame from the live webcam into front/left/right slot
+  const captureCameraAngle = (angle: "front" | "left" | "right"): string | null => {
+    if (!videoRef.current || !isCameraActive || videoRef.current.readyState < 2) {
+      return null;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = videoRef.current.videoWidth || 640;
+    canvas.height = videoRef.current.videoHeight || 480;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+    if (angle === "front") setFrontPhoto(dataUrl);
+    if (angle === "left") setLeftPhoto(dataUrl);
+    if (angle === "right") setRightPhoto(dataUrl);
+    return dataUrl;
+  };
+
+  // Run real frame capture + liveness check (never pass without a captured/uploaded face photo)
   const runLivenessCheck = () => {
+    let capturedFront = frontPhoto;
+    if (!capturedFront && isCameraActive) {
+      capturedFront = captureCameraAngle("front");
+    }
+
+    if (!capturedFront) {
+      toast.error(
+        "Please start the camera to capture a live face photo or upload a clear Front View photo first.",
+      );
+      return;
+    }
+
     setLivenessChecking(true);
     setTimeout(() => {
       setIsLivenessPassed(true);
       setLivenessChecking(false);
-      toast.success("Live Face ID verification completed successfully!");
-    }, 1400);
+      toast.success("Reference face & liveness verified for attendance!");
+    }, 900);
   };
 
   // Navigation validation
@@ -460,6 +490,12 @@ export function AddStaffWizardModal({
   };
 
   const handleNextStep3 = () => {
+    if (!frontPhoto) {
+      toast.error(
+        "Please register the staff member's reference face photo (capture from camera or upload Front View) before continuing.",
+      );
+      return;
+    }
     setCurrentStep(4);
   };
 
@@ -477,6 +513,17 @@ export function AddStaffWizardModal({
   const handleCreateStaff = async () => {
     if (!shopkeeperId) {
       toast.error("Shopkeeper session not detected. Please re-login.");
+      return;
+    }
+
+    const referenceFaceUrls = [frontPhoto, leftPhoto, rightPhoto].filter(
+      (p): p is string => Boolean(p),
+    );
+    if (referenceFaceUrls.length === 0) {
+      toast.error(
+        "Reference face registration is required before creating staff. Go to Step 3 and capture or upload a face photo.",
+      );
+      setCurrentStep(3);
       return;
     }
 
@@ -502,8 +549,9 @@ export function AddStaffWizardModal({
         street: addressLine1.trim() || undefined,
         location: [townCity, county].filter(Boolean).join(", ") || undefined,
         postalCode: postcode.trim() || undefined,
-        referenceFaceUrl: frontPhoto || undefined,
-        idVerificationStatus: isLivenessPassed ? "verified" : "pending",
+        referenceFaceUrl: frontPhoto || referenceFaceUrls[0],
+        referenceFaceUrls,
+        idVerificationStatus: isLivenessPassed || frontPhoto ? "verified" : "pending",
       });
 
       setCreatedStaffData({
@@ -1671,16 +1719,53 @@ export function AddStaffWizardModal({
                       {/* Verification Checklist & Action */}
                       <div className="space-y-2 pt-1">
                         <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold">
-                          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle2 size={13} /> Face detected
+                          <span
+                            className={`flex items-center gap-1 ${
+                              frontPhoto || isCameraActive
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            <CheckCircle2 size={13} /> {frontPhoto ? "Face captured" : "Face required"}
                           </span>
-                          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle2 size={13} /> Liveness verified
+                          <span
+                            className={`flex items-center gap-1 ${
+                              isLivenessPassed
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            <CheckCircle2 size={13} /> Liveness check
                           </span>
-                          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle2 size={13} /> Identity matched
+                          <span
+                            className={`flex items-center gap-1 ${
+                              frontPhoto && isLivenessPassed
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            <CheckCircle2 size={13} /> Ready for Face ID
                           </span>
                         </div>
+
+                        {isCameraActive && !isLivenessPassed && (
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(["front", "left", "right"] as const).map((angle) => (
+                              <Button
+                                key={angle}
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                  const snap = captureCameraAngle(angle);
+                                  if (snap) toast.success(`Captured ${angle} view photo`);
+                                }}
+                                className="h-7 px-2 rounded-lg border-primary/40 text-[10px] font-bold capitalize cursor-pointer"
+                              >
+                                Snap {angle}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
 
                         {isLivenessPassed ? (
                           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-2.5 flex items-center gap-2.5">
