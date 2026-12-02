@@ -120,6 +120,10 @@ export interface CategoryFormAttributes {
   includedItems?: string[];
   ratedOutputWatts?: string;
 
+  // Home Appliances
+  applianceType?: string;
+  wattageOrCapacity?: string;
+
   // Packs & Batches
   stockUnit?: "single" | "pack";
   itemsPerPack?: number;
@@ -160,6 +164,8 @@ export function CategorySpecificFormFields({
   const isDrones = normKey.includes("drone");
   const isHealthBeauty =
     normKey.includes("health") || normKey.includes("beauty");
+  const isHomeAppliances =
+    normKey.includes("homeappliance") || normKey.includes("appliance");
   const isSpeakers = normKey.includes("speaker");
 
   // ─── 1. PHONES (iPhones & Android) ──────────────────────────────────────────
@@ -1962,6 +1968,99 @@ export function CategorySpecificFormFields({
             value={values.expiryDate || ""}
             onChange={(e) => onChange("expiryDate", e.target.value)}
             className="mt-1 h-11 rounded-xl"
+          />
+        </div>
+      </div>
+    );
+  }
+
+  // ─── 12. HOME APPLIANCES ──────────────────────────────────────────────────
+  if (isHomeAppliances) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            Appliance Type
+          </Label>
+          <Select
+            value={values.applianceType || "Kitchen Appliance"}
+            onValueChange={(val) => onChange("applianceType", val)}
+          >
+            <SelectTrigger className="mt-1 h-11 rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[
+                "Kitchen Appliance",
+                "Cleaning & Vacuum",
+                "Air Care & Cooling",
+                "Coffee & Beverage",
+                "Laundry & Garment Care",
+                "Smart Home",
+                "Other",
+              ].map((a) => (
+                <SelectItem key={a} value={a}>
+                  {a}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            Power / Capacity
+          </Label>
+          <Input
+            placeholder="e.g. 1500W, 4L, 2000W"
+            value={values.wattageOrCapacity || ""}
+            onChange={(e) => onChange("wattageOrCapacity", e.target.value)}
+            className="mt-1 h-11 rounded-xl"
+          />
+        </div>
+
+        <div>
+          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            Colour
+          </Label>
+          <Input
+            placeholder="e.g. Matte Black, Stainless Steel, White"
+            value={values.color || ""}
+            onChange={(e) => onChange("color", e.target.value)}
+            className="mt-1 h-11 rounded-xl"
+          />
+        </div>
+
+        <div>
+          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            Condition
+          </Label>
+          <Select
+            value={values.condition || "New"}
+            onValueChange={(val) => onChange("condition", val)}
+          >
+            <SelectTrigger className="mt-1 h-11 rounded-xl">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {["New", "Like New", "Good condition", "Fair"].map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="col-span-1 md:col-span-2">
+          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            Serial number (Optional)
+          </Label>
+          <Input
+            placeholder="Appliance serial number"
+            value={values.serialNumber || ""}
+            onChange={(e) => onChange("serialNumber", e.target.value)}
+            className="mt-1 h-11 rounded-xl font-mono text-xs"
           />
         </div>
       </div>

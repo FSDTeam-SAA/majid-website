@@ -52,7 +52,8 @@ const EXACT_ONLY_TOKENS = new Set([
   "tab",
 ]);
 
-const BRAND_PREFIX_RE = /^(apple|samsung|sony|microsoft|nintendo)\s+/i;
+const BRAND_PREFIX_RE =
+  /^(apple|samsung|sony|microsoft|nintendo|google|fitbit|whoop|xiaomi|garmin|huawei)\s+/i;
 
 function normalizeQuery(raw: string): string {
   let q = raw.trim().toLowerCase();

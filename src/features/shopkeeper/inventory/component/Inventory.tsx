@@ -396,7 +396,7 @@ export default function Inventory() {
                 Inventory Categories
               </h1>
               <p className="text-sm font-bold text-muted-foreground">
-                15 default categories • Available to every business •{" "}
+                16 default categories • Available to every business •{" "}
                 {categories.length} active
               </p>
             </div>

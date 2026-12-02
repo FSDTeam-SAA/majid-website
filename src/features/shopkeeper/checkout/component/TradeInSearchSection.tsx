@@ -84,7 +84,7 @@ export const TradeInSearchSection: React.FC<TradeInSearchSectionProps> = ({
                 Trade-in search • Prices and weekly trends
               </h2>
               <span className="text-[10px] font-black text-[#65A30D] bg-lime-50 border border-lime-200 px-2 py-0.5 rounded-full hidden sm:inline-flex">
-                8,500+ models
+                9,700+ models
               </span>
             </div>
             <p className="text-[11px] font-medium text-slate-400">
