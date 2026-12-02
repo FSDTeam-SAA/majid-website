@@ -15,6 +15,8 @@ import {
 import { useReactToPrint } from "react-to-print";
 import type { InventoryItem } from "../../types";
 import { useCurrency } from "@/hooks/useCurrency";
+import { useShopStore } from "@/features/shopkeeper/shop/store/shop.store";
+import { getCurrencySymbol } from "@/lib/currency";
 import {
   Printer,
   Loader2,
@@ -73,7 +75,14 @@ export function PrintLabelModal({
   onClose,
   item,
 }: PrintLabelModalProps) {
-  const { currencySymbol } = useCurrency();
+  const { currency, currencySymbol } = useCurrency();
+  const { activeShop } = useShopStore();
+  const [labelCurrencySymbol, setLabelCurrencySymbol] = useState<string>(() => {
+    const saved = getInitialPreferences()?.currencySymbol;
+    if (saved) return saved;
+    const rawCode = (activeShop?.currency || currency || "GBP").toUpperCase();
+    return rawCode === "USD" ? "£" : getCurrencySymbol(rawCode) || "£";
+  });
 
   // Saved preferences in localStorage
   const [selectedPrinterId, setSelectedPrinterId] = useState<string>(() => {
@@ -131,6 +140,7 @@ export function PrintLabelModal({
       quantity: number;
       details: LabelFields;
       barcodeFormat: BarcodeFormat;
+      currencySymbol: string;
     }>,
   ) => {
     try {
@@ -143,6 +153,7 @@ export function PrintLabelModal({
         quantity: updated.quantity ?? quantity,
         details: updated.details ?? details,
         barcodeFormat: updated.barcodeFormat ?? barcodeFormat,
+        currencySymbol: updated.currencySymbol ?? labelCurrencySymbol,
       };
       localStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify(current));
     } catch {
@@ -307,6 +318,11 @@ export function PrintLabelModal({
     .join(" ");
   const rawItem = item as InventoryItem & { gtin?: string; unit?: string };
 
+  const effectiveCurrencySymbol =
+    labelCurrencySymbol ||
+    (currency === "USD" ? "£" : currencySymbol) ||
+    "£";
+
   // Common label data payload
   const commonLabelData: CommonLabelData = {
     itemName: item.itemName,
@@ -323,7 +339,7 @@ export function PrintLabelModal({
     orientation,
     quantity,
     location,
-    currencySymbol: currencySymbol || "£",
+    currencySymbol: effectiveCurrencySymbol,
     fields: details,
     template: activeTemplate,
   };
@@ -635,13 +651,35 @@ export function PrintLabelModal({
 
             {/* 6. LIVE LABEL PREVIEW CARD */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Preview
                 </span>
-                <span className="text-[11px] font-semibold text-muted-foreground">
-                  Target: {layoutDims.width} × {layoutDims.height} mm
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-muted-foreground mr-1">
+                    Currency:
+                  </span>
+                  {["£", "€", "$"].map((sym) => (
+                    <button
+                      key={sym}
+                      type="button"
+                      onClick={() => {
+                        setLabelCurrencySymbol(sym);
+                        savePreferences({ currencySymbol: sym });
+                      }}
+                      className={`px-2 py-0.5 rounded text-[11px] font-black border transition-colors ${
+                        effectiveCurrencySymbol === sym
+                          ? "bg-[#84CC16] border-[#84CC16] text-white"
+                          : "bg-background border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {sym}
+                    </button>
+                  ))}
+                  <span className="text-[11px] font-semibold text-muted-foreground ml-1">
+                    {layoutDims.width} × {layoutDims.height} mm
+                  </span>
+                </div>
               </div>
 
               <div className="flex items-center justify-center p-4 bg-slate-100 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto min-h-[110px]">
@@ -796,7 +834,7 @@ export function PrintLabelModal({
           variationName: variationString,
           unitAbbreviation: rawItem.unit,
           location,
-          currencySymbol: currencySymbol || "£",
+          currencySymbol: effectiveCurrencySymbol,
         }}
         onSave={({
           template,

@@ -3,6 +3,7 @@
 import type { ChangeEvent } from "react";
 import { useRef } from "react";
 import { Loader2, Upload } from "lucide-react";
+import { ScanLookupMode } from "../types/scanDevice.types";
 
 interface ScanButtonsProps {
   onScan: () => void;
@@ -11,6 +12,7 @@ interface ScanButtonsProps {
   isDisabled: boolean;
   isUploadingImage?: boolean;
   imeiCount?: number;
+  scanMode?: ScanLookupMode;
 }
 
 export const ScanButtons = ({
@@ -20,14 +22,19 @@ export const ScanButtons = ({
   isDisabled,
   isUploadingImage = false,
   imeiCount = 0,
+  scanMode = "imei",
 }: ScanButtonsProps) => {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const isBulk = imeiCount > 1;
+  const isBulk = imeiCount > 1 && scanMode === "imei";
   const buttonText = isScanning
-    ? "Scanning..."
-    : isBulk
-      ? `Check ${imeiCount} Devices`
-      : "Scan Device";
+    ? scanMode === "catalog"
+      ? "Searching Catalog..."
+      : "Scanning..."
+    : scanMode === "catalog"
+      ? "Verify Product Specs"
+      : isBulk
+        ? `Check ${imeiCount} Devices`
+        : "Scan Device";
 
   const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

@@ -15,6 +15,12 @@ export interface Shop {
   taxName?: string;
   taxPercentage?: number;
   taxIncludedInPrice?: boolean;
+  purchaseTerms?: {
+    version?: string;
+    bullets?: string[];
+    fullTerms?: string;
+    updatedAt?: string;
+  };
   activatedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;

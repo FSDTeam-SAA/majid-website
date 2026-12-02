@@ -30,9 +30,24 @@ export const consentApi = {
   verifyCode: async (
     identifier: string,
     code: string,
-  ): Promise<{ verified: boolean; status: string; reference?: string }> => {
+    binding?: {
+      draftInvoiceId?: string;
+      agreedValue?: number;
+      termsVersion?: string;
+    },
+  ): Promise<{
+    verified: boolean;
+    approved?: boolean;
+    allowsCapture?: boolean;
+    status: string;
+    reference?: string;
+    verifiedAt?: string;
+    approvedAt?: string;
+    termsVersion?: string;
+  }> => {
     const res = await axiosInstance.post(`/consent/verify/${identifier}`, {
       code: code.trim(),
+      ...binding,
     });
     return res.data?.data;
   },
@@ -45,6 +60,8 @@ export const consentApi = {
     payload: ApproveConsentPayload,
   ): Promise<{
     approved: boolean;
+    customerAccepted?: boolean;
+    revealCode?: string;
     status: string;
     reference: string;
     approvedAt: string;
@@ -63,14 +80,28 @@ export const consentApi = {
    */
   resendCode: async (
     identifier: string,
+    contactPatch?: {
+      customerEmail?: string;
+      customerPhone?: string;
+      channel?: "email" | "sms" | "both" | "copy";
+    },
   ): Promise<{
     code?: string;
+    secureToken?: string;
     secureLink?: string;
     maskedDestination?: string;
     emailSent?: boolean;
+    deliveryStatus?: {
+      email?: "sent" | "failed" | "skipped";
+      sms?: "queued" | "sent" | "failed" | "skipped";
+    };
     expiresAt?: string;
+    resendCooldownUntil?: string;
   }> => {
-    const res = await axiosInstance.post(`/consent/resend/${identifier}`);
+    const res = await axiosInstance.post(
+      `/consent/resend/${identifier}`,
+      contactPatch || {},
+    );
     return res.data?.data;
   },
 

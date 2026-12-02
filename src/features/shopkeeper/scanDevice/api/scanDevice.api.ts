@@ -8,6 +8,8 @@ import {
   IMEICheckApiResponse,
   ServiceListResponse,
   FavouriteIMEIResponse,
+  CatalogLookupResult,
+  CatalogProductItem,
 } from "../types/scanDevice.types";
 
 export interface ExtractImeiFromImageResponse {
@@ -109,4 +111,35 @@ export const getServicesApi = async (): Promise<
 > => {
   const response = await axiosInstance.get("/imei/services");
   return response.data;
+};
+
+export const lookupCatalogBarcodeApi = async (
+  code: string,
+  includeExternal: boolean = true,
+): Promise<CatalogLookupResult> => {
+  const response = await axiosInstance.get(
+    `/master-catalogue/lookup/${encodeURIComponent(code.trim())}?external=${includeExternal ? "true" : "false"}`,
+  );
+  return response.data?.data as CatalogLookupResult;
+};
+
+export const searchCatalogProductsApi = async (params: {
+  query?: string;
+  brand?: string;
+  category?: string;
+  limit?: number;
+}): Promise<{ results: CatalogProductItem[]; meta: Record<string, unknown> }> => {
+  const sp = new URLSearchParams();
+  if (params.query) sp.set("query", params.query);
+  if (params.brand) sp.set("brand", params.brand);
+  if (params.category) sp.set("category", params.category);
+  sp.set("page", "1");
+  sp.set("limit", String(params.limit || 15));
+  const response = await axiosInstance.get(
+    `/master-catalogue/search?${sp.toString()}`,
+  );
+  return {
+    results: (response.data?.data || []) as CatalogProductItem[],
+    meta: (response.data?.meta || {}) as Record<string, unknown>,
+  };
 };

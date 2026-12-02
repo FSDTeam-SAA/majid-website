@@ -245,3 +245,55 @@ export interface FavouriteIMEIResponse {
   message: string;
   data: FavouriteIMEIItem[];
 }
+
+export type ScanLookupMode = "imei" | "catalog";
+
+export interface CatalogProductItem {
+  _id?: string;
+  deviceName?: string;
+  model?: string;
+  brand?: string;
+  category?: string;
+  year?: number | string;
+  storage?: string;
+  colour?: string;
+  connectivity?: string;
+  glass?: string;
+  modelNumber?: string;
+  partNumber?: string;
+  partBase?: string;
+  barcode?: string;
+  upc?: string;
+  ean?: string;
+  gtin14?: string;
+  sku?: string;
+  imageUrl?: string;
+  autoFillApproved?: boolean;
+  sourceStatus?: string;
+  specs?: Record<string, unknown>;
+}
+
+export interface CatalogProductVariation {
+  colour: string;
+  imageUrl?: string;
+  barcode?: string;
+  sampleItem?: CatalogProductItem;
+}
+
+export interface CatalogLookupResult {
+  status: "exact" | "multiple" | "not_found" | "invalid_barcode";
+  code: string;
+  barcodeValid: boolean;
+  format?: string;
+  validationReason?: string;
+  candidates: CatalogProductItem[];
+  item: CatalogProductItem | null;
+  variations?: CatalogProductVariation[];
+  memoryOptions?: string[];
+  variantMatrix?: CatalogProductItem[];
+  structuredSpecs?: Record<string, string>;
+  sourceLabel?: string;
+  isPreloaded?: boolean;
+  externalMatch?: Record<string, unknown> | null;
+  message?: string;
+}

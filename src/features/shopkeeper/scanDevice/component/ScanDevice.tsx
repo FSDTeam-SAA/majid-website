@@ -21,6 +21,8 @@ import { ScanButtons } from "./ScanButtons";
 import { ScanProgress } from "./ScanProgress";
 import { FeaturesGrid } from "./FeaturesGrid";
 import { BulkResultView } from "./BulkResultView";
+import { CatalogScanResultView } from "./CatalogScanResultView";
+import { PackageCheck, ShieldCheck } from "lucide-react";
 
 export default function ScanDevice() {
   const router = useRouter();
@@ -40,18 +42,24 @@ export default function ScanDevice() {
   const {
     imei,
     setImei,
+    scanMode,
+    setScanMode,
     isScanning,
     scanResult,
     favouriteResult,
     batchResult,
     setBatchResult,
+    catalogResult,
+    setCatalogResult,
     currentStep,
     error,
     singleReportMeta,
     handleScan,
+    handleCatalogLookup,
     handleRegenerateScan,
     restoreSavedReport,
     clearResults,
+    isCatalogBarcode,
     showGuestLimitModal,
     setShowGuestLimitModal,
   } = useScanDevice();
@@ -291,6 +299,17 @@ export default function ScanDevice() {
     );
   }
 
+  // Catalog product verification result view
+  if (catalogResult) {
+    return (
+      <CatalogScanResultView
+        result={catalogResult}
+        onBack={() => clearResults()}
+        onSelectResult={(updated) => setCatalogResult(updated)}
+      />
+    );
+  }
+
   // Main form view
   return (
     <div className="min-h-full p-4 md:p-10 bg-background space-y-12 mx-auto font-poppins">
@@ -304,20 +323,58 @@ export default function ScanDevice() {
           className="w-full bg-card rounded-[40px] p-6 md:p-12 shadow-[0_40px_80px_-15px_rgba(0,0,0,0.05)] border border-border"
         >
           <div className="space-y-8">
-            <ServiceSelector
-              serviceCategories={serviceCategories}
-              selectedService={selectedService}
-              setSelectedService={setSelectedService}
-              isDropdownOpen={isDropdownOpen}
-              setIsDropdownOpen={setIsDropdownOpen}
-              disabled={isScanning}
-            />
+            <div className="grid grid-cols-2 gap-3 p-1.5 rounded-2xl bg-muted/60 border border-border">
+              <button
+                type="button"
+                onClick={() => setScanMode("imei")}
+                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                  scanMode === "imei"
+                    ? "bg-[#84CC16] text-white shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>IMEI / Serial Check</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setScanMode("catalog")}
+                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                  scanMode === "catalog"
+                    ? "bg-[#84CC16] text-white shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <PackageCheck className="w-4 h-4 shrink-0" />
+                <span>Product Catalog Specs</span>
+              </button>
+            </div>
+
+            {scanMode === "imei" ? (
+              <ServiceSelector
+                serviceCategories={serviceCategories}
+                selectedService={selectedService}
+                setSelectedService={setSelectedService}
+                isDropdownOpen={isDropdownOpen}
+                setIsDropdownOpen={setIsDropdownOpen}
+                disabled={isScanning}
+              />
+            ) : (
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-2.5">
+                <PackageCheck className="w-4 h-4 shrink-0" />
+                <span>
+                  Preloaded IMOSCAN Catalog: Instantly verify specifications, colour variations, and storage options by UPC/EAN, Model Number, SKU, or Name.
+                </span>
+              </div>
+            )}
 
             <ScanInput
               imei={imei}
               setImei={setImei}
               onScanClick={() => setIsScannerOpen(true)}
               disabled={isScanning}
+              scanMode={scanMode}
+              onSubmit={() => handleScan(imei, selectedService?.serviceId || 6)}
             />
 
             <ScanButtons
@@ -328,8 +385,15 @@ export default function ScanDevice() {
               onImageUpload={handleImageUpload}
               isScanning={isScanning}
               isUploadingImage={isUploadingImage}
-              isDisabled={isScanning || !imei || !selectedService}
+              isDisabled={
+                isScanning ||
+                !imei.trim() ||
+                (scanMode === "imei" &&
+                  !isCatalogBarcode(imei) &&
+                  !selectedService)
+              }
               imeiCount={imeiCount}
+              scanMode={scanMode}
             />
 
             {error && (
@@ -350,6 +414,9 @@ export default function ScanDevice() {
         onClose={() => setIsScannerOpen(false)}
         onScan={(scannedImei) => {
           setImei(scannedImei);
+          if (scanMode === "catalog" || isCatalogBarcode(scannedImei)) {
+            void handleCatalogLookup(scannedImei, true);
+          }
         }}
       />
 

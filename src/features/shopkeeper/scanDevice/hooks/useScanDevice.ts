@@ -3,12 +3,17 @@ import { useSession } from "next-auth/react";
 import {
   checkIMEIApi,
   checkFavouriteIMEIApi,
+  lookupCatalogBarcodeApi,
+  searchCatalogProductsApi,
 } from "../../scanDevice/api/scanDevice.api";
 import {
   IMEIResult,
   BatchImeiResponse,
   BatchImeiItemResult,
   FavouriteIMEIData,
+  CatalogLookupResult,
+  CatalogProductItem,
+  ScanLookupMode,
 } from "../../scanDevice/types/scanDevice.types";
 import {
   getGuestUsageCount,
@@ -20,6 +25,7 @@ export const useScanDevice = () => {
   const isAuthenticated = status === "authenticated";
   const [showGuestLimitModal, setShowGuestLimitModal] = useState(false);
   const [imei, setImei] = useState("");
+  const [scanMode, setScanMode] = useState<ScanLookupMode>("imei");
   const [isScanning, setIsScanning] = useState(false);
   const [scanResult, setScanResult] = useState<IMEIResult | null>(null);
   const [favouriteResult, setFavouriteResult] =
@@ -27,12 +33,19 @@ export const useScanDevice = () => {
   const [batchResult, setBatchResult] = useState<BatchImeiResponse | null>(
     null,
   );
+  const [catalogResult, setCatalogResult] =
+    useState<CatalogLookupResult | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [singleReportMeta, setSingleReportMeta] = useState<{
     provider?: string;
     serviceId?: number;
   } | null>(null);
+
+  const isCatalogBarcode = useCallback((value: string): boolean => {
+    const cleaned = value.trim().replace(/[\s-]/g, "");
+    return /^\d{8}$|^\d{12,14}$/.test(cleaned);
+  }, []);
 
   const isValidIdentifier = useCallback((value: string): boolean => {
     const trimmedValue = value.trim();
@@ -72,9 +85,105 @@ export const useScanDevice = () => {
     [isAuthenticated],
   );
 
+  const handleCatalogLookup = useCallback(
+    async (rawQuery: string, includeExternal: boolean = true) => {
+      const query = rawQuery.trim();
+      if (!query) {
+        setError("Enter a UPC/EAN barcode, model number, SKU, or product name.");
+        return;
+      }
+
+      setIsScanning(true);
+      setScanResult(null);
+      setFavouriteResult(null);
+      setBatchResult(null);
+      setCatalogResult(null);
+      setError(null);
+      setCurrentStep(1);
+
+      try {
+        let lookup = await lookupCatalogBarcodeApi(query, includeExternal);
+
+        if (lookup?.status === "not_found" && !isCatalogBarcode(query)) {
+          const searchRes = await searchCatalogProductsApi({
+            query,
+            limit: 15,
+          });
+          if (searchRes.results.length > 0) {
+            const top = searchRes.results[0];
+            const topBarcode =
+              top.ean || top.upc || top.barcode || top.sku || "";
+            if (topBarcode) {
+              const rich = await lookupCatalogBarcodeApi(topBarcode, false);
+              if (rich?.item) {
+                lookup = {
+                  ...rich,
+                  ...(searchRes.results.length > 1
+                    ? {
+                        status: "multiple",
+                        candidates: searchRes.results,
+                      }
+                    : {}),
+                };
+              }
+            }
+            if (!lookup?.item) {
+              lookup = {
+                status: searchRes.results.length > 1 ? "multiple" : "exact",
+                code: query,
+                barcodeValid: true,
+                candidates: searchRes.results,
+                item: top,
+                isPreloaded: true,
+                sourceLabel: "IMOSCAN Product Catalog",
+              };
+            }
+          }
+        }
+
+        setCurrentStep(2);
+        setCatalogResult(
+          lookup || {
+            status: "not_found",
+            code: query,
+            barcodeValid: true,
+            candidates: [],
+            item: null,
+            message: "No product found in IMOSCAN Product Catalog.",
+          },
+        );
+      } catch (err: unknown) {
+        const errorObj = err as {
+          response?: { data?: { message?: string } };
+          message?: string;
+        };
+        setError(
+          errorObj.response?.data?.message ||
+            errorObj.message ||
+            "Catalog lookup failed",
+        );
+      } finally {
+        setIsScanning(false);
+      }
+    },
+    [isCatalogBarcode],
+  );
+
   const handleScan = useCallback(
     async (imeiInput: string, serviceId: number, onComplete?: () => void) => {
-      if (!imeiInput || !serviceId) return;
+      const trimmedRaw = imeiInput?.trim() || "";
+      if (!trimmedRaw) return;
+
+      // Auto-route UPC/EAN barcodes or explicit Catalog mode to the instant product catalog verifier
+      if (
+        scanMode === "catalog" ||
+        (isCatalogBarcode(trimmedRaw) && !/^\d{15}$/.test(trimmedRaw))
+      ) {
+        await handleCatalogLookup(trimmedRaw, true);
+        return;
+      }
+
+      if (!serviceId) return;
 
       console.log("🔍 Raw input:", imeiInput);
 
@@ -107,6 +216,7 @@ export const useScanDevice = () => {
       setScanResult(null);
       setFavouriteResult(null);
       setBatchResult(null);
+      setCatalogResult(null);
       setError(null);
       setCurrentStep(1);
 
@@ -238,7 +348,15 @@ export const useScanDevice = () => {
         setIsScanning(false);
       }
     },
-    [parseIMEIInput, isFavouriteService, finishGuestScan, isAuthenticated],
+    [
+      parseIMEIInput,
+      isFavouriteService,
+      finishGuestScan,
+      isAuthenticated,
+      scanMode,
+      isCatalogBarcode,
+      handleCatalogLookup,
+    ],
   );
 
   const handleRegenerateScan = useCallback(
@@ -359,6 +477,7 @@ export const useScanDevice = () => {
     setScanResult(null);
     setFavouriteResult(null);
     setBatchResult(null);
+    setCatalogResult(null);
     setSingleReportMeta(null);
     setError(null);
     setCurrentStep(0);
@@ -371,6 +490,7 @@ export const useScanDevice = () => {
     setScanResult(report);
     setFavouriteResult(null);
     setBatchResult(null);
+    setCatalogResult(null);
     setError(null);
     setCurrentStep(2);
     setSingleReportMeta({
@@ -381,18 +501,24 @@ export const useScanDevice = () => {
   return {
     imei,
     setImei,
+    scanMode,
+    setScanMode,
     isScanning,
     scanResult,
     favouriteResult,
     batchResult,
     setBatchResult,
+    catalogResult,
+    setCatalogResult,
     currentStep,
     error,
     singleReportMeta,
     handleScan,
+    handleCatalogLookup,
     handleRegenerateScan,
     restoreSavedReport,
     clearResults,
+    isCatalogBarcode,
     parseIMEIInput,
     showGuestLimitModal,
     setShowGuestLimitModal,

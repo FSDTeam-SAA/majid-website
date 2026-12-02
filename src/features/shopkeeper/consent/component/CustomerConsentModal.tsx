@@ -257,7 +257,17 @@ export const CustomerConsentModal: React.FC<CustomerConsentModalProps> = ({
       setIsVerifying(true);
       setVerifyError("");
       const res = await consentApi.verifyCode(identifier, code);
-      if (res?.verified) {
+      if (res?.allowsCapture || res?.approved) {
+        setActiveConsent({
+          ...(activeConsent as ConsentRecord),
+          status: "approved",
+          verifiedAt: res.verifiedAt || new Date().toISOString(),
+          approvedAt: res.approvedAt || new Date().toISOString(),
+          allowsCapture: true,
+        });
+        toast.success("Consent verified & approved!");
+        setStep(4);
+      } else if (res?.verified) {
         toast.success("Identity verified successfully!");
         setStep(3);
       } else {
@@ -319,6 +329,9 @@ export const CustomerConsentModal: React.FC<CustomerConsentModalProps> = ({
         setActiveConsent(res);
         setStep(4);
         toast.success("Consent approved by customer on mobile!");
+      } else if (res.status === "customer_accepted") {
+        setActiveConsent(res);
+        toast.success("Customer accepted terms! Enter the 6-digit code shown on their screen.");
       } else if (res.status === "verified") {
         setActiveConsent(res);
         setStep(3);
@@ -520,39 +533,55 @@ export const CustomerConsentModal: React.FC<CustomerConsentModalProps> = ({
                   <label className="text-[11px] font-black uppercase tracking-wider text-muted-foreground block">
                     Send Link & 6-Digit Code By
                   </label>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       disabled={!initialData.customerEmail?.trim()}
                       onClick={() => setChannel("email")}
-                      className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl border text-xs font-bold transition-all ${
+                      className={`flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl border text-xs font-bold transition-all ${
                         channel === "email"
                           ? "border-[#84CC16] bg-[#84CC16]/10 text-foreground ring-1 ring-[#84CC16]"
                           : "border-border bg-background hover:bg-muted text-muted-foreground disabled:opacity-40"
                       }`}
                     >
                       <Mail
-                        size={16}
+                        size={15}
                         className={channel === "email" ? "text-[#84CC16]" : ""}
                       />
-                      Email {initialData.customerEmail ? "" : "(None)"}
+                      Email
                     </button>
 
                     <button
                       type="button"
                       disabled={!initialData.customerPhone?.trim()}
                       onClick={() => setChannel("sms")}
-                      className={`flex items-center justify-center gap-2 py-3 px-4 rounded-xl border text-xs font-bold transition-all ${
+                      className={`flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl border text-xs font-bold transition-all ${
                         channel === "sms"
                           ? "border-[#84CC16] bg-[#84CC16]/10 text-foreground ring-1 ring-[#84CC16]"
                           : "border-border bg-background hover:bg-muted text-muted-foreground disabled:opacity-40"
                       }`}
                     >
                       <MessageSquare
-                        size={16}
+                        size={15}
                         className={channel === "sms" ? "text-[#84CC16]" : ""}
                       />
-                      SMS / Text {initialData.customerPhone ? "" : "(None)"}
+                      SMS
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={
+                        !initialData.customerEmail?.trim() ||
+                        !initialData.customerPhone?.trim()
+                      }
+                      onClick={() => setChannel("both")}
+                      className={`flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl border text-xs font-bold transition-all ${
+                        channel === "both"
+                          ? "border-[#84CC16] bg-[#84CC16]/10 text-foreground ring-1 ring-[#84CC16]"
+                          : "border-border bg-background hover:bg-muted text-muted-foreground disabled:opacity-40"
+                      }`}
+                    >
+                      Both
                     </button>
                   </div>
                 </div>
