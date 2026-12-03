@@ -7,13 +7,21 @@ import { useSession } from "next-auth/react";
 import { ChevronLeft } from "lucide-react";
 import { pdf } from "@react-pdf/renderer";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useMyProfile } from "@/features/shopkeeper/settings/hooks/useSettings";
-import { useShopStore } from "@/features/shopkeeper/shop/store/shop.store";
+import { useShop } from "@/features/shopkeeper/shop/store/shop.store";
 import { ConsentRecord } from "@/features/shopkeeper/consent/types/consent.types";
-import { useCreateInvoiceUser, useMyInvoiceGet } from "@/features/shopkeeper/inventory/hooks/useInvoiceGenaretor";
+import {
+  useCreateInvoiceUser,
+  useMyInvoiceGet,
+} from "@/features/shopkeeper/inventory/hooks/useInvoiceGenaretor";
 import { PurchaseInvoicePdfDocument } from "@/features/shopkeeper/invoice/templates/PurchaseInvoiceTemplateRenderer";
 import { PurchaseDraftLine, maskIdentifierShort } from "./purchaseFlowConfig";
 import { purchaseFlowApi } from "./purchaseFlowApi";
@@ -25,9 +33,20 @@ import {
   IdVerificationFormData,
   StepCustomerAndConsent,
 } from "./StepCustomerAndConsent";
-import { PayoutMethodType, StepPayoutAndComplete } from "./StepPayoutAndComplete";
+import {
+  PayoutMethodType,
+  StepPayoutAndComplete,
+} from "./StepPayoutAndComplete";
 
-type WizardPhase = "find" | "details" | "review" | "customer" | "verify" | "id" | "pay" | "complete";
+type WizardPhase =
+  | "find"
+  | "details"
+  | "review"
+  | "customer"
+  | "verify"
+  | "id"
+  | "pay"
+  | "complete";
 
 const DEFAULT_TERMS_BULLETS = [
   "They own the item and have the right to sell it",
@@ -38,11 +57,12 @@ const DEFAULT_TERMS_BULLETS = [
 export default function CreatePurchaseReceipt() {
   const router = useRouter();
   const { data: session } = useSession();
-  const { currency, symbol, formatCurrency } = useCurrency();
+  const { currency, currencySymbol: symbol, formatCurrency } = useCurrency();
   const { data: profileData } = useMyProfile();
-  const { activeShop, activeShopId } = useShopStore();
+  const { activeShop, activeShopId } = useShop();
 
-  const user = session?.user as { id?: string; role?: string; jobRole?: string } | undefined;
+  const user = session?.user as
+    { id?: string; role?: string; jobRole?: string } | undefined;
   const shopkeeperId = user?.id;
   const { data: customersRes } = useMyInvoiceGet(shopkeeperId || "");
   const { mutateAsync: createCustomerAsync } = useCreateInvoiceUser();
@@ -50,7 +70,9 @@ export default function CreatePurchaseReceipt() {
   const isManagerViewer = useMemo(() => {
     const r = String(user?.role || "").toLowerCase();
     if (r === "shopkeeper" || r === "admin") return true;
-    return /(manager|supervisor|owner|admin)/i.test(String(user?.jobRole || ""));
+    return /(manager|supervisor|owner|admin)/i.test(
+      String(user?.jobRole || ""),
+    );
   }, [user]);
 
   const activeShopInfo = useMemo(() => {
@@ -62,7 +84,8 @@ export default function CreatePurchaseReceipt() {
       logoUrl: activeShop?.image?.url || p?.image?.url || "",
       termsVersion: activeShop?.purchaseTerms?.version || "2026-12-01",
       termsBullets:
-        activeShop?.purchaseTerms?.bullets && activeShop.purchaseTerms.bullets.length > 0
+        activeShop?.purchaseTerms?.bullets &&
+        activeShop.purchaseTerms.bullets.length > 0
           ? activeShop.purchaseTerms.bullets
           : DEFAULT_TERMS_BULLETS,
     };
@@ -74,7 +97,9 @@ export default function CreatePurchaseReceipt() {
   const [activeLineIndex, setActiveLineIndex] = useState(0);
 
   // Discard confirmation when changing product on Screen 03
-  const [pendingChangeIndex, setPendingChangeIndex] = useState<number | null>(null);
+  const [pendingChangeIndex, setPendingChangeIndex] = useState<number | null>(
+    null,
+  );
 
   // Server draft state
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -86,7 +111,8 @@ export default function CreatePurchaseReceipt() {
     taxName: "VAT (margin scheme)",
     totalAmount: 0,
   });
-  const [consentInvalidatedNotice, setConsentInvalidatedNotice] = useState(false);
+  const [consentInvalidatedNotice, setConsentInvalidatedNotice] =
+    useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
 
   // Customer + Consent + ID Capture state (Screens 05-07)
@@ -163,7 +189,10 @@ export default function CreatePurchaseReceipt() {
     });
   };
 
-  const handleRequestChangeProduct = (index: number, hasEnteredDetails: boolean) => {
+  const handleRequestChangeProduct = (
+    index: number,
+    hasEnteredDetails: boolean,
+  ) => {
     if (hasEnteredDetails) {
       setPendingChangeIndex(index);
     } else {
@@ -184,13 +213,15 @@ export default function CreatePurchaseReceipt() {
         customerInfo: customer.customerId || null,
         purchaseItems: lines.map((l) => ({
           ...l,
-          lineTotal: Number(l.unitCost || 0) * Math.max(1, Number(l.quantity || 1)),
+          lineTotal:
+            Number(l.unitCost || 0) * Math.max(1, Number(l.quantity || 1)),
         })),
         currency: currency || "GBP",
       });
 
       if (res?.draft?._id) setDraftId(res.draft._id);
-      if (res?.draft?.draftReference) setDraftReference(res.draft.draftReference);
+      if (res?.draft?.draftReference)
+        setDraftReference(res.draft.draftReference);
       if (res?.totals) setServerTotals(res.totals);
       if (res?.consentInvalidated) {
         setConsent(null);
@@ -229,7 +260,9 @@ export default function CreatePurchaseReceipt() {
         lastName: customer.lastName.trim(),
         email: customer.email.trim(),
         phone: customer.phone.trim(),
-        address: [customer.address.trim(), customer.postcode.trim()].filter(Boolean).join(", "),
+        address: [customer.address.trim(), customer.postcode.trim()]
+          .filter(Boolean)
+          .join(", "),
         shopkeeperId,
       });
       const cid = created?.data?._id || created?._id;
@@ -242,7 +275,10 @@ export default function CreatePurchaseReceipt() {
     }
   };
 
-  const buildCustomerSafePdfBlob = async (invoiceNumberLabel: string, paidDateIso: string) => {
+  const buildCustomerSafePdfBlob = async (
+    invoiceNumberLabel: string,
+    paidDateIso: string,
+  ) => {
     const doc = (
       <PurchaseInvoicePdfDocument
         customer={{
@@ -250,7 +286,9 @@ export default function CreatePurchaseReceipt() {
           lastName: customer.lastName,
           email: customer.email,
           phone: customer.phone,
-          address: [customer.address, customer.postcode].filter(Boolean).join(", "),
+          address: [customer.address, customer.postcode]
+            .filter(Boolean)
+            .join(", "),
           idNumber: maskIdentifierShort(idVerif.idNumber), // Masked on customer-facing PDF!
         }}
         items={lines.map((l) => ({
@@ -303,26 +341,40 @@ export default function CreatePurchaseReceipt() {
         return;
       }
 
-      const blob = await buildCustomerSafePdfBlob(draftReference, params.paidAt);
-      const pdfFile = new File([blob], `purchase_invoice_${customer.firstName || "customer"}.pdf`, {
-        type: "application/pdf",
-      });
+      const blob = await buildCustomerSafePdfBlob(
+        draftReference,
+        params.paidAt,
+      );
+      const pdfFile = new File(
+        [blob],
+        `purchase_invoice_${customer.firstName || "customer"}.pdf`,
+        {
+          type: "application/pdf",
+        },
+      );
 
       const fd = new FormData();
       if (draftId) fd.append("draftId", draftId);
       fd.append("customerInfo", customerId);
-      fd.append("tradeInConsentId", String(consent?.consentId || consent?.id || ""));
+      fd.append(
+        "tradeInConsentId",
+        String(consent?.consentId || consent?.id || ""),
+      );
       fd.append("termsVersion", activeShopInfo.termsVersion);
       fd.append("currency", currency || "GBP");
       fd.append("purchaseItems", JSON.stringify(lines));
       fd.append("payoutMethod", params.payoutMethod);
-      if (params.cashAmount !== undefined) fd.append("cashAmount", String(params.cashAmount));
+      if (params.cashAmount !== undefined)
+        fd.append("cashAmount", String(params.cashAmount));
       if (params.bankTransferAmount !== undefined) {
         fd.append("bankTransferAmount", String(params.bankTransferAmount));
       }
-      if (params.transferReference) fd.append("transferReference", params.transferReference);
-      if (params.transferStatus) fd.append("transferStatus", params.transferStatus);
-      if (params.bankDetails) fd.append("bankDetails", JSON.stringify(params.bankDetails));
+      if (params.transferReference)
+        fd.append("transferReference", params.transferReference);
+      if (params.transferStatus)
+        fd.append("transferStatus", params.transferStatus);
+      if (params.bankDetails)
+        fd.append("bankDetails", JSON.stringify(params.bankDetails));
       fd.append("paidAt", params.paidAt);
       fd.append("idempotencyKey", idempotencyKey);
       fd.append("addToInventory", "true");
@@ -356,7 +408,9 @@ export default function CreatePurchaseReceipt() {
           : `Purchase ${savedInvoice?.invoiceNumber || ""} completed!`,
       );
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to complete purchase invoice");
+      toast.error(
+        err?.response?.data?.message || "Failed to complete purchase invoice",
+      );
     } finally {
       setIsSubmittingPayout(false);
     }
@@ -426,7 +480,9 @@ export default function CreatePurchaseReceipt() {
     setNidBackPreview(null);
     setCompletedInvoice(null);
     setCompletedPdfBlob(null);
-    setIdempotencyKey(`pi_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+    setIdempotencyKey(
+      `pi_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    );
     setPhase("find");
   };
 
@@ -457,7 +513,11 @@ export default function CreatePurchaseReceipt() {
         <div className="flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={phase === "find" || phase === "complete" ? () => router.push("/shopkeeper/invoice") : handleBackNavigation}
+            onClick={
+              phase === "find" || phase === "complete"
+                ? () => router.push("/shopkeeper/invoice")
+                : handleBackNavigation
+            }
             className="w-10 h-10 rounded-full border border-slate-200 bg-white flex items-center justify-center hover:bg-slate-100"
             title="Back"
           >
@@ -465,7 +525,9 @@ export default function CreatePurchaseReceipt() {
           </button>
           <h1 className="text-xl font-black text-slate-900">{titles[phase]}</h1>
           <div className="text-xs font-bold text-slate-500 font-mono">
-            {phase !== "complete" && serverTotals.totalAmount > 0 ? formatCurrency(serverTotals.totalAmount, currency) : ""}
+            {phase !== "complete" && serverTotals.totalAmount > 0
+              ? formatCurrency(serverTotals.totalAmount, currency)
+              : ""}
           </div>
         </div>
 
@@ -488,7 +550,11 @@ export default function CreatePurchaseReceipt() {
                   />
                   <div
                     className={`text-[11px] font-black text-center ${
-                      active ? "text-emerald-700" : done ? "text-slate-700" : "text-slate-400"
+                      active
+                        ? "text-emerald-700"
+                        : done
+                          ? "text-slate-700"
+                          : "text-slate-400"
                     }`}
                   >
                     {s.label}
@@ -533,7 +599,9 @@ export default function CreatePurchaseReceipt() {
             currencySymbol={symbol}
             consentInvalidatedNotice={consentInvalidatedNotice}
             onEdit={() => setPhase("details")}
-            onProceedToCustomer={() => setPhase(consent?.allowsCapture ? "id" : "customer")}
+            onProceedToCustomer={() =>
+              setPhase(consent?.allowsCapture ? "id" : "customer")
+            }
           />
         )}
 
@@ -573,13 +641,18 @@ export default function CreatePurchaseReceipt() {
             mode={phase === "pay" ? "payout" : "complete"}
             shopkeeperId={shopkeeperId}
             activeShopId={activeShopId}
-            customerName={`${customer.firstName} ${customer.lastName}`.trim() || "Customer"}
+            customerName={
+              `${customer.firstName} ${customer.lastName}`.trim() || "Customer"
+            }
             customerEmail={customer.email}
             customerPhone={customer.phone}
             totalAmount={serverTotals.totalAmount}
             currency={currency || "GBP"}
             currencySymbol={symbol}
-            itemCount={serverTotals.itemCount || lines.reduce((s, l) => s + l.quantity, 0)}
+            itemCount={
+              serverTotals.itemCount ||
+              lines.reduce((s, l) => s + l.quantity, 0)
+            }
             firstItemName={lines[0]?.productSnapshot?.deviceName || "Item"}
             isSubmitting={isSubmittingPayout}
             onSubmitPayout={handleCompletePayout}
@@ -611,7 +684,8 @@ export default function CreatePurchaseReceipt() {
             </DialogTitle>
           </DialogHeader>
           <p className="text-xs text-slate-600">
-            Switching the product will replace the entered condition, price, and identifiers for this item line.
+            Switching the product will replace the entered condition, price, and
+            identifiers for this item line.
           </p>
           <div className="flex gap-2 justify-end pt-2">
             <Button

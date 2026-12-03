@@ -15,7 +15,7 @@ import {
 import { useReactToPrint } from "react-to-print";
 import type { InventoryItem } from "../../types";
 import { useCurrency } from "@/hooks/useCurrency";
-import { useShopStore } from "@/features/shopkeeper/shop/store/shop.store";
+import { useShop } from "@/features/shopkeeper/shop/store/shop.store";
 import { getCurrencySymbol } from "@/lib/currency";
 import {
   Printer,
@@ -76,7 +76,7 @@ export function PrintLabelModal({
   item,
 }: PrintLabelModalProps) {
   const { currency, currencySymbol } = useCurrency();
-  const { activeShop } = useShopStore();
+  const { activeShop } = useShop();
   const [labelCurrencySymbol, setLabelCurrencySymbol] = useState<string>(() => {
     const saved = getInitialPreferences()?.currencySymbol;
     if (saved) return saved;
@@ -319,9 +319,7 @@ export function PrintLabelModal({
   const rawItem = item as InventoryItem & { gtin?: string; unit?: string };
 
   const effectiveCurrencySymbol =
-    labelCurrencySymbol ||
-    (currency === "USD" ? "£" : currencySymbol) ||
-    "£";
+    labelCurrencySymbol || (currency === "USD" ? "£" : currencySymbol) || "£";
 
   // Common label data payload
   const commonLabelData: CommonLabelData = {
