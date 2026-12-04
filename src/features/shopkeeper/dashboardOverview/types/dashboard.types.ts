@@ -94,3 +94,30 @@ export interface CashDrawerMetricsResponse {
   allTimeMetrics: PeriodCashMetrics;
   cashExpensesList: CashExpenseItem[];
 }
+
+export type LiveActivityCategory =
+  "all" | "sales" | "purchases" | "repairs" | "money";
+
+export interface LiveActivityItem {
+  id: string;
+  category: Exclude<LiveActivityCategory, "all">;
+  typeLabel: string;
+  title: string;
+  reference: string;
+  paymentMethod: string;
+  actorName: string;
+  direction: "in" | "out";
+  amount: number;
+  currency: string;
+  createdAt: string;
+}
+
+export interface LiveActivityData {
+  summary: {
+    totalIn: number;
+    totalOut: number;
+    totalActivities: number;
+    currency: string;
+  };
+  activities: LiveActivityItem[];
+}

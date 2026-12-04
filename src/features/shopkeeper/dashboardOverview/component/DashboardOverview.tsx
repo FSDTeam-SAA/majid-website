@@ -29,6 +29,7 @@ import { useShop } from "@/features/shopkeeper/shop/store/shop.store";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useMyProfile } from "@/features/shopkeeper/settings/hooks/useSettings";
 import { CashManagementCard } from "./CashManagementCard";
+import { LiveActivityCard } from "./LiveActivityCard";
 import type {
   DashboardFilter,
   DashboardMetric,
@@ -298,6 +299,11 @@ export default function DashboardOverview() {
                   </div>
                 </div>
               </div>
+
+              <LiveActivityCard
+                shopkeeperId={shopkeeperId}
+                shopId={activeShopId}
+              />
             </div>
 
             {/* Right Column */}
