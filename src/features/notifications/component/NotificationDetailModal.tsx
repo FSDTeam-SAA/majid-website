@@ -1,11 +1,25 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Bell, Clock, Calendar, CheckCircle2 } from "lucide-react";
+import {
+  X,
+  Bell,
+  Clock,
+  Calendar,
+  CheckCircle2,
+  ArrowRight,
+} from "lucide-react";
 import { format } from "date-fns";
 import { INotification } from "../types/notifications.types";
+
+const CASH_HANDOVER_NOTIF_TYPES = new Set([
+  "CASH_HANDOVER_VERIFY",
+  "CASH_HANDOVER_REMINDER",
+  "CASH_HANDOVER_QUERY",
+]);
 
 interface NotificationDetailModalProps {
   notification: INotification | null;
@@ -18,7 +32,20 @@ export default function NotificationDetailModal({
   isOpen,
   onClose,
 }: NotificationDetailModalProps) {
+  const router = useRouter();
   if (!notification) return null;
+
+  const isCashHandoverNotif = CASH_HANDOVER_NOTIF_TYPES.has(notification.type);
+
+  const handleOpenHandover = () => {
+    const handoverQuery = notification.id
+      ? `&handoverId=${encodeURIComponent(notification.id)}`
+      : "";
+    onClose();
+    router.push(
+      `/shopkeeper/payment/cash-management?tab=owner${handoverQuery}`,
+    );
+  };
 
   return (
     <Dialog.Root open={isOpen} onOpenChange={onClose}>
@@ -103,12 +130,30 @@ export default function NotificationDetailModal({
                       </div>
                     </div>
 
-                    <button
-                      onClick={onClose}
-                      className="w-full py-4 bg-[#0F172A] text-white font-black rounded-2xl hover:bg-[#1E293B] transition-all shadow-lg active:scale-95 uppercase tracking-widest text-sm"
-                    >
-                      Dismiss
-                    </button>
+                    {isCashHandoverNotif ? (
+                      <div className="w-full space-y-3">
+                        <button
+                          onClick={handleOpenHandover}
+                          className="w-full py-4 bg-orange-600 text-white font-black rounded-2xl hover:bg-orange-700 transition-all shadow-lg active:scale-95 uppercase tracking-widest text-sm flex items-center justify-center gap-2"
+                        >
+                          <span>Open handover to verify</span>
+                          <ArrowRight size={16} />
+                        </button>
+                        <button
+                          onClick={onClose}
+                          className="w-full py-3 bg-slate-100 text-slate-700 font-bold rounded-2xl hover:bg-slate-200 transition-all text-xs uppercase tracking-widest"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={onClose}
+                        className="w-full py-4 bg-[#0F172A] text-white font-black rounded-2xl hover:bg-[#1E293B] transition-all shadow-lg active:scale-95 uppercase tracking-widest text-sm"
+                      >
+                        Dismiss
+                      </button>
+                    )}
                   </div>
                 </motion.div>
               </div>

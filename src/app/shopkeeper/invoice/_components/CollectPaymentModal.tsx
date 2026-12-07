@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { CreditCard, Banknote, Building2, Clock3, Loader2 } from "lucide-react";
 import {
   Dialog,
@@ -16,6 +17,7 @@ import {
   getPaymentMethodLabel,
 } from "@/features/shopkeeper/checkout/component/checkoutPayment";
 import { useSession } from "next-auth/react";
+import { useShop } from "@/features/shopkeeper/shop/store/shop.store";
 import { useCashDrawerMetrics } from "@/features/shopkeeper/dashboardOverview/hooks/useCashDrawerMetrics";
 
 interface CollectPaymentModalProps {
@@ -49,8 +51,11 @@ export function CollectPaymentModal({
 }: CollectPaymentModalProps) {
   const { data: session } = useSession();
   const shopkeeperId = (session?.user as { id?: string })?.id;
-  const { availableCashToday, yesterdayMetrics, lastWeekMetrics } =
-    useCashDrawerMetrics(shopkeeperId);
+  const { activeShopId } = useShop();
+  const { availableCashToday, cashInShopNow } = useCashDrawerMetrics(
+    shopkeeperId,
+    activeShopId,
+  );
 
   return (
     <Dialog
@@ -85,7 +90,7 @@ export function CollectPaymentModal({
         </DialogHeader>
 
         <form onSubmit={onConfirm} className="space-y-5 p-6">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {[
               {
                 id: "cash" as const,
@@ -98,6 +103,12 @@ export function CollectPaymentModal({
                 label: "Card",
                 description: "Debit or credit",
                 icon: CreditCard,
+              },
+              {
+                id: "split" as const,
+                label: "Split",
+                description: "Cash + Card",
+                icon: Banknote,
               },
               {
                 id: "bank" as const,
@@ -172,50 +183,28 @@ export function CollectPaymentModal({
 
               {paymentForm.method === "cash" && (
                 <div className="space-y-4">
-                  {/* Available Cash Balance Widget */}
-                  <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-black text-emerald-950 dark:text-emerald-300">
-                        <Banknote className="h-4 w-4 text-emerald-600" />{" "}
-                        Available Cash Balance in Register
+                  {/* Single live drawer balance from immutable ledger */}
+                  <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span className="flex items-center gap-1.5 text-xs font-black text-emerald-950">
+                        <Banknote className="h-4 w-4 text-emerald-600" /> In
+                        cash drawer now
                       </span>
-                      <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-100 dark:bg-emerald-900/60 px-2.5 py-0.5 rounded-full">
-                        Live Register
+                      <span className="text-[11px] font-medium text-emerald-800 block mt-0.5">
+                        Total cash in shop now:{" "}
+                        {formatCurrency(cashInShopNow, currency)}
                       </span>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-xl bg-white p-2.5 shadow-sm dark:bg-slate-900 border border-emerald-100 dark:border-slate-800">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block">
-                          Today
-                        </span>
-                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
-                          {formatCurrency(availableCashToday, currency)}
-                        </span>
-                      </div>
-                      <div className="rounded-xl bg-white p-2.5 shadow-sm dark:bg-slate-900 border border-emerald-100 dark:border-slate-800">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block">
-                          Yesterday
-                        </span>
-                        <span className="text-sm font-black text-slate-700 dark:text-slate-200">
-                          {formatCurrency(
-                            yesterdayMetrics.cashSales -
-                              yesterdayMetrics.cashExpenses,
-                            currency,
-                          )}
-                        </span>
-                      </div>
-                      <div className="rounded-xl bg-white p-2.5 shadow-sm dark:bg-slate-900 border border-emerald-100 dark:border-slate-800">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block">
-                          Last 7 Days
-                        </span>
-                        <span className="text-sm font-black text-slate-700 dark:text-slate-200">
-                          {formatCurrency(
-                            lastWeekMetrics.cashSales -
-                              lastWeekMetrics.cashExpenses,
-                            currency,
-                          )}
-                        </span>
-                      </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-lg font-black text-emerald-700">
+                        {formatCurrency(availableCashToday, currency)}
+                      </span>
+                      <Link
+                        href="/shopkeeper/payment/cash-management?tab=today"
+                        className="text-[11px] font-bold text-emerald-800 underline"
+                      >
+                        Cash management
+                      </Link>
                     </div>
                   </div>
 
@@ -254,6 +243,90 @@ export function CollectPaymentModal({
                       </p>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {paymentForm.method === "split" && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      Cash Portion (goes in drawer) *
+                    </span>
+                    <Input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={paymentForm.cashAmount}
+                      onChange={(event) => {
+                        const cashVal = Number(event.target.value || 0);
+                        const remCard = Math.max(0, totalAmount - cashVal);
+                        setPaymentForm((current) => ({
+                          ...current,
+                          cashAmount: event.target.value,
+                          cardAmount: Number.isFinite(cashVal)
+                            ? remCard.toFixed(2)
+                            : current.cardAmount,
+                        }));
+                      }}
+                      className="h-11 rounded-xl border-slate-200 bg-white text-sm font-black focus-visible:ring-[#84CC16]"
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      Card Portion *
+                    </span>
+                    <Input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={paymentForm.cardAmount}
+                      onChange={(event) =>
+                        setPaymentForm((current) => ({
+                          ...current,
+                          cardAmount: event.target.value,
+                        }))
+                      }
+                      className="h-11 rounded-xl border-slate-200 bg-white text-sm font-black focus-visible:ring-[#84CC16]"
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      Card Last 4 *
+                    </span>
+                    <Input
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={paymentForm.cardLastFour}
+                      onChange={(event) =>
+                        setPaymentForm((current) => ({
+                          ...current,
+                          cardLastFour: event.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 4),
+                        }))
+                      }
+                      placeholder="1234"
+                      autoComplete="off"
+                      className="h-11 rounded-xl border-slate-200 bg-white text-xs font-bold focus-visible:ring-[#84CC16]"
+                    />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      Card Reference *
+                    </span>
+                    <Input
+                      value={paymentForm.transactionReference}
+                      onChange={(event) =>
+                        setPaymentForm((current) => ({
+                          ...current,
+                          transactionReference: event.target.value,
+                        }))
+                      }
+                      placeholder="Terminal ref"
+                      autoComplete="off"
+                      className="h-11 rounded-xl border-slate-200 bg-white text-xs font-bold focus-visible:ring-[#84CC16]"
+                    />
+                  </label>
                 </div>
               )}
 

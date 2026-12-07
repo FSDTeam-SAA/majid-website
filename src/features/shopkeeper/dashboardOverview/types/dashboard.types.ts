@@ -32,34 +32,6 @@ export interface DashboardStatsResponse {
   insights: string[];
 }
 
-export interface CashManagementResponse {
-  _id?: string;
-  shopkeeperId:
-    | string
-    | {
-        _id: string;
-        firstName?: string;
-        lastName?: string;
-        email?: string;
-        phone?: string;
-      };
-  startingDayCash: number;
-  banked: number;
-  cashInDrawer: number;
-  cashManagementScore: number;
-  aiInsight?: string;
-  date?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface CashManagementInput {
-  shopkeeperId: string;
-  startingDayCash: number;
-  banked?: number;
-  cashInDrawer?: number;
-}
-
 export interface PeriodCashMetrics {
   cashSales: number;
   cashExpenses: number;
@@ -77,22 +49,6 @@ export interface CashExpenseItem {
   sellerName?: string;
   pdfUrl?: string;
   paymentMethod: string;
-}
-
-export interface CashDrawerMetricsResponse {
-  startingDayCash: number;
-  banked: number;
-  cashScore: number;
-  aiInsight: string;
-  availableCashToday: number;
-  cashInDrawer?: number;
-  previousSalesTotal: number;
-  todayMetrics: PeriodCashMetrics;
-  yesterdayMetrics: PeriodCashMetrics;
-  lastWeekMetrics: PeriodCashMetrics;
-  lastMonthMetrics: PeriodCashMetrics;
-  allTimeMetrics: PeriodCashMetrics;
-  cashExpensesList: CashExpenseItem[];
 }
 
 export type LiveActivityCategory =

@@ -52,10 +52,15 @@ const navItems = [
     label: "Payment",
     href: "/shopkeeper/payment",
     submenu: [
-      { label: "Payment History", href: "/shopkeeper/payment/history" },
+      { label: "Payment history", href: "/shopkeeper/payment/history" },
       { label: "Transactions", href: "/shopkeeper/payment/transactions" },
-      { label: "Pricing Plane", href: "/shopkeeper/payment/add-funds" },
-      { label: "Tax Season", href: "/shopkeeper/payment/tax-season" },
+      {
+        label: "Cash management",
+        href: "/shopkeeper/payment/cash-management",
+        badge: "New",
+      },
+      { label: "Pricing plan", href: "/shopkeeper/payment/add-funds" },
+      { label: "Tax season", href: "/shopkeeper/payment/tax-season" },
     ],
   },
   {
@@ -305,13 +310,18 @@ export default function Sidebar({
                           <Link
                             key={sub.label}
                             href={sub.href}
-                            className={`px-12 py-3 text-[14px] font-bold transition-all mx-2 rounded-xl ${
+                            className={`flex items-center justify-between px-4 pl-10 py-3 text-[14px] font-bold transition-all mx-2 rounded-xl ${
                               pathname === sub.href
                                 ? "bg-card text-[#84CC16] shadow-sm"
                                 : "text-muted-foreground hover:text-foreground hover:translate-x-1"
                             }`}
                           >
-                            {sub.label}
+                            <span>{sub.label}</span>
+                            {"badge" in sub && sub.badge && (
+                              <span className="ml-2 rounded-full bg-[#84CC16] px-2 py-0.5 text-[10px] font-black text-white">
+                                {sub.badge}
+                              </span>
+                            )}
                           </Link>
                         ))}
                       </div>

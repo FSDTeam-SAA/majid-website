@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Inbox, Clock } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { formatDistanceToNow } from "date-fns";
 import {
   useShopkeeperNotifications,
@@ -21,6 +22,7 @@ interface NotificationDropdownProps {
 export default function NotificationDropdown({
   role,
 }: NotificationDropdownProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [selectedNotification, setSelectedNotification] =
     useState<INotification | null>(null);
@@ -50,12 +52,28 @@ export default function NotificationDropdown({
   };
 
   const handleNotificationClick = (notification: INotification) => {
-    setSelectedNotification(notification);
-    setIsModalOpen(true);
     setOpen(false); // Close the dropdown
     if (!notification.isViewed) {
       handleMarkAsRead(notification._id);
     }
+
+    if (
+      role === "shopkeeper" &&
+      (notification.type === "CASH_HANDOVER_VERIFY" ||
+        notification.type === "CASH_HANDOVER_REMINDER" ||
+        notification.type === "CASH_HANDOVER_QUERY")
+    ) {
+      const handoverQuery = notification.id
+        ? `&handoverId=${encodeURIComponent(notification.id)}`
+        : "";
+      router.push(
+        `/shopkeeper/payment/cash-management?tab=owner${handoverQuery}`,
+      );
+      return;
+    }
+
+    setSelectedNotification(notification);
+    setIsModalOpen(true);
   };
 
   return (

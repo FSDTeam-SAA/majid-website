@@ -295,8 +295,14 @@ export function useCreateInvoice() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: INVENTORY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: ["cash-drawer-metrics"] });
+      queryClient.invalidateQueries({ queryKey: ["cash-management-summary"] });
+      queryClient.invalidateQueries({
+        queryKey: ["cash-management-transactions"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["cash-management-all-shops"],
+      });
       queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
-      queryClient.invalidateQueries({ queryKey: ["cashManagement"] });
     },
   });
 }

@@ -28,7 +28,6 @@ import { useDashboardOverview } from "../hooks/useDashboardOverview";
 import { useShop } from "@/features/shopkeeper/shop/store/shop.store";
 import { useCurrency } from "@/hooks/useCurrency";
 import { useMyProfile } from "@/features/shopkeeper/settings/hooks/useSettings";
-import { CashManagementCard } from "./CashManagementCard";
 import { LiveActivityCard } from "./LiveActivityCard";
 import type {
   DashboardFilter,
@@ -547,14 +546,6 @@ export default function DashboardOverview() {
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* Prominent Full-Width Cash Management Section */}
-            <div className="xl:col-span-12">
-              <CashManagementCard
-                shopkeeperId={shopkeeperId}
-                activeShopId={activeShopId}
-              />
             </div>
           </div>
         )}

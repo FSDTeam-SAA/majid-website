@@ -1,9 +1,11 @@
-export type CheckoutPaymentMethod = "cash" | "card" | "bank" | "due";
+export type CheckoutPaymentMethod = "cash" | "card" | "bank" | "split" | "due";
 export type CheckoutPaymentStatus = "paid" | "partial" | "due";
 
 export interface CheckoutPaymentForm {
   method: CheckoutPaymentMethod | null;
   amountReceived: string;
+  cashAmount: string;
+  cardAmount: string;
   cardholderName: string;
   cardLastFour: string;
   bankName: string;
@@ -29,6 +31,8 @@ export const createCheckoutPaymentForm = (
 ): CheckoutPaymentForm => ({
   method: null,
   amountReceived: total.toFixed(2),
+  cashAmount: "0.00",
+  cardAmount: total.toFixed(2),
   cardholderName: "",
   cardLastFour: "",
   bankName: "",
@@ -49,6 +53,8 @@ export const getPaymentMethodLabel = (
       return "Card";
     case "bank":
       return "Bank Transfer";
+    case "split":
+      return "Split (Cash + Card)";
     case "due":
       return "Pay Later / Due";
     default:
@@ -186,6 +192,64 @@ export const validateCheckoutPayment = (
         details: {
           bankName: form.bankName.trim(),
           accountLastFour: form.accountLastFour.trim() || undefined,
+          transactionReference: form.transactionReference.trim(),
+          notes: form.notes.trim() || undefined,
+        },
+      },
+    };
+  }
+
+  if (form.method === "split") {
+    const cashAmount = roundMoney(Number(form.cashAmount));
+    const cardAmount = roundMoney(Number(form.cardAmount));
+
+    if (!Number.isFinite(cashAmount) || cashAmount <= 0) {
+      return { error: "Enter a valid cash portion greater than zero" };
+    }
+    if (!Number.isFinite(cardAmount) || cardAmount <= 0) {
+      return { error: "Enter a valid card portion greater than zero" };
+    }
+
+    const totalSplit = roundMoney(cashAmount + cardAmount);
+    if (!options?.allowPartial && totalSplit < normalizedTotal) {
+      return {
+        error: "Cash + Card total must be at least the amount due",
+      };
+    }
+
+    if (!/^\d{4}$/.test(form.cardLastFour)) {
+      return { error: "Enter the card's last 4 digits" };
+    }
+    if (!form.transactionReference.trim()) {
+      return { error: "Card transaction reference is required" };
+    }
+
+    const todayPaid =
+      options?.amountPaidForToday !== undefined
+        ? roundMoney(
+            Math.min(normalizedTotal, Math.max(0, options.amountPaidForToday)),
+          )
+        : roundMoney(Math.min(normalizedTotal, totalSplit));
+    const dueAmount = roundMoney(Math.max(0, normalizedTotal - todayPaid));
+    const status: CheckoutPaymentStatus =
+      dueAmount <= 0 ? "paid" : todayPaid > 0 ? "partial" : "due";
+
+    const changeGiven = roundMoney(Math.max(0, totalSplit - normalizedTotal));
+    const netCashToDrawer = roundMoney(Math.max(0, cashAmount - changeGiven));
+
+    return {
+      payment: {
+        method: "split",
+        status,
+        amountPaid: todayPaid,
+        dueAmount,
+        details: {
+          cashAmount: netCashToDrawer,
+          cardAmount: roundMoney(cardAmount),
+          amountReceived: totalSplit,
+          changeGiven,
+          cardholderName: form.cardholderName.trim() || undefined,
+          cardLastFour: form.cardLastFour,
           transactionReference: form.transactionReference.trim(),
           notes: form.notes.trim() || undefined,
         },

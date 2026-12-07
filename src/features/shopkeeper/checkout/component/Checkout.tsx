@@ -184,11 +184,16 @@ export default function Checkout() {
   const [isDueInvoicesModalOpen, setIsDueInvoicesModalOpen] = useState(false);
 
   // Trade-in States
-  const [activeTradeIn, setActiveTradeIn] = useState<AssessedTradeIn | null>(null);
+  const [activeTradeIn, setActiveTradeIn] = useState<AssessedTradeIn | null>(
+    null,
+  );
   const [isReviewTradeInOpen, setIsReviewTradeInOpen] = useState(false);
   const [isCreateCustomModalOpen, setIsCreateCustomModalOpen] = useState(false);
-  const [selectedTradeInDevice, setSelectedTradeInDevice] = useState<TradeInDevice | null>(null);
-  const [initialTradeInGradeKey, setInitialTradeInGradeKey] = useState<"A" | "B" | "C">("B");
+  const [selectedTradeInDevice, setSelectedTradeInDevice] =
+    useState<TradeInDevice | null>(null);
+  const [initialTradeInGradeKey, setInitialTradeInGradeKey] = useState<
+    "A" | "B" | "C"
+  >("B");
 
   // Local item quantities & selected variant (for Browse Inventory cards)
   const [localQuantities, setLocalQuantities] = useState<
@@ -1018,9 +1023,7 @@ export default function Checkout() {
           Array.isArray(cartItem.units) &&
           cartItem.units.length > 0
             ? cartItem.units
-            : item?.units &&
-                Array.isArray(item.units) &&
-                item.units.length > 0
+            : item?.units && Array.isArray(item.units) && item.units.length > 0
               ? item.units.slice(0, cartItem.quantity).map((u: any) => ({
                   imei: u.imeiNumber || u.imei,
                   serial: u.serialNumber || u.serial,
@@ -1029,12 +1032,12 @@ export default function Checkout() {
 
         const isDevice = Boolean(
           cartItem.isDevice ||
-            imei ||
-            serial ||
-            upcEan ||
-            units.length > 0 ||
-            item?.imeiNumber ||
-            item?.serialNumber,
+          imei ||
+          serial ||
+          upcEan ||
+          units.length > 0 ||
+          item?.imeiNumber ||
+          item?.serialNumber,
         );
 
         return {
@@ -1385,6 +1388,23 @@ export default function Checkout() {
       }
     }
 
+    if (paymentForm.method === "split") {
+      const cashPart = Number(paymentForm.cashAmount || 0);
+      const cardPart = Number(paymentForm.cardAmount || 0);
+      if (cashPart <= 0 || cardPart <= 0) {
+        toast.error("Enter both cash and card portions for a split payment");
+        return;
+      }
+      if (!/^\d{4}$/.test(paymentForm.cardLastFour)) {
+        toast.error("Enter card's last 4 digits");
+        return;
+      }
+      if (!paymentForm.transactionReference.trim()) {
+        toast.error("Card transaction reference is required");
+        return;
+      }
+    }
+
     const todayRow = allocationPreview.find((r) => r.isToday);
     const todayApplied = todayRow
       ? todayRow.applied
@@ -1392,6 +1412,16 @@ export default function Checkout() {
     const todayRemaining = todayRow
       ? todayRow.remaining
       : Math.max(0, todayPurchase - todayApplied);
+
+    const changeGiven = Math.max(
+      0,
+      numericReceived - (previousOutstanding + todayPurchase),
+    );
+    const cashPartNum = Number(paymentForm.cashAmount || 0);
+    const netSplitCash = Math.max(
+      0,
+      Math.round((cashPartNum - changeGiven) * 100) / 100,
+    );
 
     const paymentResult: CheckoutPaymentResult = {
       method: paymentForm.method || "cash",
@@ -1401,10 +1431,13 @@ export default function Checkout() {
       dueAmount: todayRemaining,
       details: {
         amountReceived: numericReceived,
-        changeGiven: Math.max(
-          0,
-          numericReceived - (previousOutstanding + todayPurchase),
-        ),
+        changeGiven,
+        ...(paymentForm.method === "split"
+          ? {
+              cashAmount: netSplitCash,
+              cardAmount: Number(paymentForm.cardAmount || 0),
+            }
+          : {}),
         cardholderName: paymentForm.cardholderName.trim() || undefined,
         cardLastFour: paymentForm.cardLastFour.trim() || undefined,
         bankName: paymentForm.bankName.trim() || undefined,
@@ -2199,7 +2232,9 @@ export default function Checkout() {
                         {activeTradeIn.device.deviceName}
                       </p>
                       <p className="text-[10px] font-bold text-slate-400">
-                        {activeTradeIn.device.modelNumber} • {activeTradeIn.device.storage} • {activeTradeIn.device.color}
+                        {activeTradeIn.device.modelNumber} •{" "}
+                        {activeTradeIn.device.storage} •{" "}
+                        {activeTradeIn.device.color}
                       </p>
                     </div>
                   </div>
@@ -2489,6 +2524,7 @@ export default function Checkout() {
               >
                 <option value="cash">Cash</option>
                 <option value="card">Card</option>
+                <option value="split">Split (Cash + Card)</option>
                 <option value="bank">Bank Transfer</option>
                 <option value="due">Due / Pay Later</option>
               </select>
@@ -2796,7 +2832,7 @@ export default function Checkout() {
           </DialogHeader>
 
           <form onSubmit={handleConfirmPayment} className="space-y-5 p-6">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               {[
                 {
                   id: "cash" as const,
@@ -2809,6 +2845,12 @@ export default function Checkout() {
                   label: "Card",
                   description: "Debit or credit",
                   icon: CreditCard,
+                },
+                {
+                  id: "split" as const,
+                  label: "Split",
+                  description: "Cash + Card",
+                  icon: Banknote,
                 },
                 {
                   id: "bank" as const,
@@ -2916,6 +2958,90 @@ export default function Checkout() {
                         )}
                       </p>
                     </div>
+                  </div>
+                )}
+
+                {paymentForm.method === "split" && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="space-y-1.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        Cash Portion *
+                      </span>
+                      <Input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={paymentForm.cashAmount}
+                        onChange={(event) => {
+                          const cashVal = Number(event.target.value || 0);
+                          const remCard = Math.max(0, todayPurchase - cashVal);
+                          setPaymentForm((current) => ({
+                            ...current,
+                            cashAmount: event.target.value,
+                            cardAmount: Number.isFinite(cashVal)
+                              ? remCard.toFixed(2)
+                              : current.cardAmount,
+                          }));
+                        }}
+                        className="h-11 rounded-xl border-slate-200 bg-white text-sm font-black focus-visible:ring-[#84CC16]"
+                      />
+                    </label>
+                    <label className="space-y-1.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        Card Portion *
+                      </span>
+                      <Input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={paymentForm.cardAmount}
+                        onChange={(event) =>
+                          setPaymentForm((current) => ({
+                            ...current,
+                            cardAmount: event.target.value,
+                          }))
+                        }
+                        className="h-11 rounded-xl border-slate-200 bg-white text-sm font-black focus-visible:ring-[#84CC16]"
+                      />
+                    </label>
+                    <label className="space-y-1.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        Card Last 4 *
+                      </span>
+                      <Input
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={paymentForm.cardLastFour}
+                        onChange={(event) =>
+                          setPaymentForm((current) => ({
+                            ...current,
+                            cardLastFour: event.target.value
+                              .replace(/\D/g, "")
+                              .slice(0, 4),
+                          }))
+                        }
+                        placeholder="1234"
+                        autoComplete="off"
+                        className="h-11 rounded-xl border-slate-200 bg-white text-xs font-bold focus-visible:ring-[#84CC16]"
+                      />
+                    </label>
+                    <label className="space-y-1.5">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        Card Reference *
+                      </span>
+                      <Input
+                        value={paymentForm.transactionReference}
+                        onChange={(event) =>
+                          setPaymentForm((current) => ({
+                            ...current,
+                            transactionReference: event.target.value,
+                          }))
+                        }
+                        placeholder="Card terminal ref"
+                        autoComplete="off"
+                        className="h-11 rounded-xl border-slate-200 bg-white text-xs font-bold focus-visible:ring-[#84CC16]"
+                      />
+                    </label>
                   </div>
                 )}
 

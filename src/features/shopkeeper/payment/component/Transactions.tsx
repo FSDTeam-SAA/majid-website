@@ -2,8 +2,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { useMyProfile } from "@/features/shopkeeper/settings/hooks/useSettings";
 import { useMyInvoiceHistory } from "@/features/shopkeeper/inventory/hooks/useInventory";
+import { useShop } from "@/features/shopkeeper/shop/store/shop.store";
+import { getCashTransactionsSummary } from "@/features/shopkeeper/cashManagement/api/cashManagement.api";
+import { formatHandoverStatusLabel } from "@/features/shopkeeper/cashManagement/types/cashManagement.types";
 import { useCurrency } from "@/hooks/useCurrency";
 import {
   Table,
@@ -24,6 +29,10 @@ import {
   CreditCard,
   Banknote,
   Package,
+  ExternalLink,
+  Clock,
+  CheckCircle2,
+  HandCoins,
 } from "lucide-react";
 import ReturnInvoiceModal from "@/features/shopkeeper/checkout/component/ReturnInvoiceModal";
 import { pdf } from "@react-pdf/renderer";
@@ -81,9 +90,37 @@ export default function Transactions() {
     "Mobile Kit Distribution";
 
   const invoices = useMemo(() => response?.data || [], [response]);
+  const { activeShopId } = useShop();
 
-  const filteredInvoices = useMemo(() => {
-    let result = invoices;
+  const { data: cashTxSummary } = useQuery({
+    queryKey: ["cash-management-transactions", activeShopId || "default"],
+    queryFn: () => getCashTransactionsSummary(activeShopId),
+    enabled: Boolean(shopkeeperId),
+    staleTime: 1000 * 20,
+  });
+
+  const combinedRows = useMemo(() => {
+    const invoiceEntries = invoices.map((inv: any) => ({
+      kind: "invoice" as const,
+      id: inv._id,
+      sortTime: new Date(inv.createdAt).getTime(),
+      createdAt: inv.createdAt,
+      inv,
+    }));
+
+    const handoverEntries = (cashTxSummary?.handovers || [])
+      .filter((h) => h.status !== "cancelled")
+      .map((h) => ({
+        kind: "handover" as const,
+        id: `handover-${h.id}`,
+        sortTime: new Date(h.createdAt).getTime(),
+        createdAt: h.createdAt,
+        h,
+      }));
+
+    let result = [...invoiceEntries, ...handoverEntries].sort(
+      (a, b) => b.sortTime - a.sortTime,
+    );
 
     if (timeFilter !== "all") {
       const today = new Date();
@@ -92,12 +129,13 @@ export default function Transactions() {
       const yesterday = new Date(today);
       yesterday.setDate(yesterday.getDate() - 1);
 
-      result = result.filter((inv: any) => {
-        const invDate = new Date(inv.createdAt);
+      result = result.filter((entry) => {
+        const entryDate = new Date(entry.createdAt);
         if (timeFilter === "today") {
-          return invDate >= today;
-        } else if (timeFilter === "yesterday") {
-          return invDate >= yesterday && invDate < today;
+          return entryDate >= today;
+        }
+        if (timeFilter === "yesterday") {
+          return entryDate >= yesterday && entryDate < today;
         }
         return true;
       });
@@ -105,14 +143,30 @@ export default function Transactions() {
 
     const q = searchQuery.toLowerCase().trim();
     if (!q) return result;
-    return result.filter((inv: any) => {
+
+    return result.filter((entry) => {
+      if (entry.kind === "handover") {
+        const h = entry.h;
+        return [
+          h.handoverCode,
+          h.heldByStaffName,
+          h.handedOverByName,
+          h.handedToName,
+          "owner/manager handover",
+          "cash",
+          formatHandoverStatusLabel(h.status),
+        ]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(q));
+      }
+      const inv = entry.inv;
       const c = inv.customerInfo || {};
       const name = `${c.firstName || ""} ${c.lastName || ""}`;
-      return [inv._id, inv.paymentMethod, name]
+      return [inv._id, inv.invoiceNumber, inv.paymentMethod, name]
         .filter(Boolean)
         .some((val) => String(val).toLowerCase().includes(q));
     });
-  }, [invoices, searchQuery, timeFilter]);
+  }, [invoices, cashTxSummary, searchQuery, timeFilter]);
 
   const handleGenerateReceipt = async (transaction: any) => {
     try {
@@ -130,11 +184,11 @@ export default function Transactions() {
           units: item.units || item.itemId?.units,
           isDevice: Boolean(
             item.imeiNumber ||
-              item.serialNumber ||
-              item.upcEan ||
-              item.itemId?.imeiNumber ||
-              item.itemId?.serialNumber ||
-              item.itemId?.units?.length,
+            item.serialNumber ||
+            item.upcEan ||
+            item.itemId?.imeiNumber ||
+            item.itemId?.serialNumber ||
+            item.itemId?.units?.length,
           ),
           type: "product",
         })) || [];
@@ -154,9 +208,9 @@ export default function Transactions() {
             units: item.units,
             isDevice: Boolean(
               item.imeiNumber ||
-                item.serialNumber ||
-                item.sku ||
-                item.units?.length,
+              item.serialNumber ||
+              item.sku ||
+              item.units?.length,
             ),
             type: "product",
           });
@@ -218,6 +272,9 @@ export default function Transactions() {
 
   const getPaymentText = (method: string) => {
     const m = (method || "").toLowerCase();
+    if (m === "split") {
+      return "Split (Cash + Card)";
+    }
     if (m === "card" || m === "stripe" || m.includes("ryft")) {
       return "Card";
     }
@@ -246,7 +303,7 @@ export default function Transactions() {
                   Transactions History
                 </CardTitle>
                 <span className="text-xs font-black text-muted-foreground bg-background border border-border px-3 py-1.5 rounded-full uppercase tracking-wider ml-2 whitespace-nowrap">
-                  Total: {filteredInvoices.length}
+                  Total: {combinedRows.length}
                 </span>
               </div>
 
@@ -325,7 +382,7 @@ export default function Transactions() {
                       </div>
                     </td>
                   </TableRow>
-                ) : filteredInvoices.length === 0 ? (
+                ) : combinedRows.length === 0 ? (
                   <TableRow>
                     <td colSpan={7} className="h-40 text-center">
                       <div className="flex flex-col items-center justify-center text-center">
@@ -340,7 +397,115 @@ export default function Transactions() {
                     </td>
                   </TableRow>
                 ) : (
-                  filteredInvoices.map((inv: any) => {
+                  combinedRows.map((entry) => {
+                    if (entry.kind === "handover") {
+                      const h = entry.h;
+                      const formattedHandoverDate = new Date(
+                        h.createdAt,
+                      ).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      });
+                      const isNotVerified =
+                        h.status === "handed_over" || h.queried;
+                      const isVerified =
+                        h.status === "verified" || h.status === "banked";
+
+                      return (
+                        <TableRow
+                          key={entry.id}
+                          className={`transition-all group border-b border-border/50 ${
+                            isNotVerified
+                              ? "bg-orange-50/40 hover:bg-orange-50/70"
+                              : "hover:bg-slate-50/40"
+                          }`}
+                        >
+                          <TableCell className="px-6 py-5 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 border border-slate-100 shadow-sm shrink-0">
+                                <HandCoins className="w-5 h-5 text-orange-600" />
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="text-sm font-bold text-foreground">
+                                  Cash
+                                </span>
+                                <span className="text-[10px] font-bold text-orange-700 uppercase tracking-wider">
+                                  Owner/manager handover
+                                </span>
+                              </div>
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="px-6 py-5 font-bold text-slate-600 font-mono text-xs whitespace-nowrap">
+                            {h.handoverCode}
+                          </TableCell>
+
+                          <TableCell className="px-6 py-5 whitespace-nowrap">
+                            <div className="text-sm font-bold text-foreground">
+                              {h.status === "held"
+                                ? `Held by ${h.heldByStaffName}`
+                                : `${h.handedOverByName || h.heldByStaffName} → ${h.handedToName || "Owner/manager"}`}
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="px-6 py-5 whitespace-nowrap">
+                            {isNotVerified ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">
+                                <Clock className="w-3.5 h-3.5" />
+                                Not verified yet
+                              </span>
+                            ) : isVerified ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Verified
+                                {h.status === "banked" ? " · Banked" : ""}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">
+                                Held in shop
+                              </span>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="px-6 py-5 text-muted-foreground font-bold text-sm whitespace-nowrap">
+                            <span className="flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              {formattedHandoverDate}
+                            </span>
+                          </TableCell>
+
+                          <TableCell className="px-6 py-5 whitespace-nowrap">
+                            <span className="text-[16px] font-black tracking-tight text-slate-900">
+                              {formatCurrency(
+                                Number(h.amount || 0),
+                                cashTxSummary?.shop?.currency || currency,
+                              )}
+                            </span>
+                          </TableCell>
+
+                          <TableCell className="px-6 py-5 text-right whitespace-nowrap">
+                            <Link
+                              href={`/shopkeeper/payment/cash-management?tab=owner&handoverId=${h.id}`}
+                              className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl font-bold text-xs transition ${
+                                isNotVerified && cashTxSummary?.isOwnerOrManager
+                                  ? "bg-orange-600 text-white hover:bg-orange-700"
+                                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                              }`}
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              {isNotVerified && cashTxSummary?.isOwnerOrManager
+                                ? "Verify handover"
+                                : "View handover"}
+                            </Link>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    }
+
+                    const inv = entry.inv;
                     const formattedDate = new Date(
                       inv.createdAt,
                     ).toLocaleDateString("en-US", {
@@ -359,6 +524,22 @@ export default function Transactions() {
                         .trim()
                         .toLowerCase() === "purchase";
 
+                    const resolvedMethod = String(
+                      inv.paymentMethod ||
+                        inv.paymentType ||
+                        inv.customerInfo?.paymentType ||
+                        "cash",
+                    ).toLowerCase();
+                    const mappedMovement =
+                      cashTxSummary?.invoiceMovementMap?.[inv._id];
+                    const hasCashMovement =
+                      Boolean(mappedMovement) ||
+                      resolvedMethod === "cash" ||
+                      resolvedMethod === "split";
+                    const cashDrawerHref = mappedMovement
+                      ? `/shopkeeper/payment/cash-management?tab=today&movementId=${mappedMovement.movementId}`
+                      : `/shopkeeper/payment/cash-management?tab=today&invoiceId=${inv._id}`;
+
                     return (
                       <TableRow
                         key={inv._id}
@@ -371,27 +552,26 @@ export default function Transactions() {
                               {isPurchase ? (
                                 <Package className="w-5 h-5 text-amber-600" />
                               ) : (
-                                getPaymentIcon(
-                                  inv.paymentMethod ||
-                                    inv.paymentType ||
-                                    inv.customerInfo?.paymentType ||
-                                    "cash",
-                                )
+                                getPaymentIcon(resolvedMethod)
                               )}
                             </div>
                             <div className="flex flex-col">
                               <span className="text-sm font-bold text-foreground">
-                                {getPaymentText(
-                                  inv.paymentMethod ||
-                                    inv.paymentType ||
-                                    inv.customerInfo?.paymentType ||
-                                    "cash",
-                                )}
+                                {getPaymentText(resolvedMethod)}
                               </span>
                               {isPurchase && (
                                 <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">
                                   Stock Purchase
                                 </span>
+                              )}
+                              {hasCashMovement && (
+                                <Link
+                                  href={cashDrawerHref}
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline mt-0.5"
+                                >
+                                  View in cash drawer
+                                  <ExternalLink className="w-3 h-3" />
+                                </Link>
                               )}
                             </div>
                           </div>

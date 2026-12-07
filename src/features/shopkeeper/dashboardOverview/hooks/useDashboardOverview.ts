@@ -1,15 +1,8 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  getCashManagementByShopkeeper,
-  getShopkeeperDashboardStats,
-  saveCashManagement,
-} from "../api/dashboard.api";
-import type {
-  CashManagementInput,
-  DashboardFilter,
-} from "../types/dashboard.types";
+import { useQuery } from "@tanstack/react-query";
+import { getShopkeeperDashboardStats } from "../api/dashboard.api";
+import type { DashboardFilter } from "../types/dashboard.types";
 
 export const DASHBOARD_OVERVIEW_KEYS = {
   stats: (
@@ -24,8 +17,6 @@ export const DASHBOARD_OVERVIEW_KEYS = {
       shopId || "all",
       filter,
     ] as const,
-  cashManagement: (shopkeeperId: string) =>
-    ["dashboard-overview", "cash-management", shopkeeperId] as const,
 };
 
 export function useDashboardOverview(
@@ -33,8 +24,6 @@ export function useDashboardOverview(
   filter: DashboardFilter,
   shopId?: string | null,
 ) {
-  const queryClient = useQueryClient();
-
   const statsQuery = useQuery({
     queryKey: DASHBOARD_OVERVIEW_KEYS.stats(shopkeeperId || "", filter, shopId),
     queryFn: () =>
@@ -42,34 +31,13 @@ export function useDashboardOverview(
     enabled: Boolean(shopkeeperId),
   });
 
-  const cashManagementQuery = useQuery({
-    queryKey: DASHBOARD_OVERVIEW_KEYS.cashManagement(shopkeeperId || ""),
-    queryFn: () => getCashManagementByShopkeeper(shopkeeperId || ""),
-    enabled: Boolean(shopkeeperId),
-  });
-
-  const cashManagementMutation = useMutation({
-    mutationFn: (payload: CashManagementInput) => saveCashManagement(payload),
-    onSuccess: async (_data, variables) => {
-      await queryClient.invalidateQueries({
-        queryKey: DASHBOARD_OVERVIEW_KEYS.cashManagement(
-          variables.shopkeeperId,
-        ),
-      });
-    },
-  });
-
   return {
     stats: statsQuery.data,
-    cashManagement: cashManagementQuery.data,
-    isLoading: statsQuery.isLoading || cashManagementQuery.isLoading,
-    isFetching: statsQuery.isFetching || cashManagementQuery.isFetching,
-    error: statsQuery.error || cashManagementQuery.error,
+    isLoading: statsQuery.isLoading,
+    isFetching: statsQuery.isFetching,
+    error: statsQuery.error,
     refetch: () => {
       statsQuery.refetch();
-      cashManagementQuery.refetch();
     },
-    saveCashManagement: cashManagementMutation.mutateAsync,
-    isSavingCashManagement: cashManagementMutation.isPending,
   };
 }

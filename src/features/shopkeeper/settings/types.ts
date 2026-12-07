@@ -62,6 +62,9 @@ export interface UserProfile {
   email: string;
   phone: string;
   role: string;
+  jobRole?: string;
+  shopkeeperId?: string;
+  hasPin?: boolean;
   shopName?: string;
   shopAddress?: string;
   whatsappNumber?: string;

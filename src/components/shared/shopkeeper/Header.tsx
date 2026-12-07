@@ -2,6 +2,8 @@
 
 import NotificationDropdown from "@/features/notifications/component/NotificationDropdown";
 import ShopSwitcher from "@/features/shopkeeper/shop/component/ShopSwitcher";
+import { useShop } from "@/features/shopkeeper/shop/store/shop.store";
+import { useCashSummary } from "@/features/shopkeeper/cashManagement/hooks/useCashManagement";
 import { ModeToggle } from "../website/ModeToggle";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +12,47 @@ import Link from "next/link";
 
 interface Props {
   setOpenSidebar: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+function CashDayStatusPill() {
+  const { activeShopId } = useShop();
+  const { data: summary } = useCashSummary({
+    shopId: activeShopId,
+    period: "today",
+  });
+
+  if (!summary) return null;
+
+  if (summary.isDayOpen && summary.activeDay) {
+    const timeStr = new Date(summary.activeDay.openedAt).toLocaleTimeString(
+      [],
+      {
+        hour: "2-digit",
+        minute: "2-digit",
+      },
+    );
+    return (
+      <Link
+        href="/shopkeeper/payment/cash-management?tab=today"
+        className="hidden md:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition whitespace-nowrap"
+      >
+        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+        <span>
+          Day open since {timeStr} · {summary.activeDay.openedByName}
+        </span>
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      href="/shopkeeper/payment/cash-management?tab=today"
+      className="hidden md:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-200 transition whitespace-nowrap"
+    >
+      <span className="w-2 h-2 rounded-full bg-slate-400" />
+      <span>Day closed</span>
+    </Link>
+  );
 }
 
 export default function Header({ setOpenSidebar }: Props) {
@@ -39,6 +82,7 @@ export default function Header({ setOpenSidebar }: Props) {
 
       {/* Right */}
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        {isAuthenticated && <CashDayStatusPill />}
         <ModeToggle />
         {isAuthenticated ? (
           <NotificationDropdown role="shopkeeper" />

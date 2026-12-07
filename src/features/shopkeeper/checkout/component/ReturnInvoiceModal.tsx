@@ -407,6 +407,14 @@ export default function ReturnInvoiceModal({
           type: returnAction === "exchange" ? "Exchanged" : "Refunded",
           invoice: file,
           itemsIds: selectedRefundItems,
+          totalAmount: selectedTotal,
+          amountPaid: returnAction === "exchange" ? 0 : selectedTotal,
+          paymentMethod:
+            selectedInvoice.paymentMethod ||
+            selectedInvoice.customerInfo?.paymentType ||
+            "cash",
+          paymentStatus: "paid",
+          currency: activeCurrency,
         },
         {
           onSuccess: () => {
