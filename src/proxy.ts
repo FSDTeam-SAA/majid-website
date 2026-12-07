@@ -47,8 +47,14 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Protect customer routes
-  if (pathname.startsWith("/customer")) {
+  // Public customer consent verification page (accessible without login)
+  if (pathname.startsWith("/customer/consent")) {
+    return NextResponse.next();
+  }
+
+  // Protect customer routes (except public token-based customer consent links)
+  const isPublicCustomerConsent = pathname.startsWith("/customer/consent");
+  if (pathname.startsWith("/customer") && !isPublicCustomerConsent) {
     if (isGuest) {
       const callbackUrl = encodeURIComponent(pathname);
       return NextResponse.redirect(

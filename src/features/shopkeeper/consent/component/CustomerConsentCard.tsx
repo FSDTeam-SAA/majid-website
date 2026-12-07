@@ -70,7 +70,7 @@ export const CustomerConsentCard: React.FC<CustomerConsentCardProps> = ({
                   ? "Consent approved"
                   : needsFreshConsent
                     ? "Details changed — fresh consent needed"
-                    : "Customer consent required"}
+                    : "Customer consent (Optional)"}
               </h3>
               {isApproved && consent?.reference && (
                 <span className="px-2 py-0.5 rounded-md bg-green-500/20 text-green-700 dark:text-green-300 font-mono text-[11px] font-bold">
@@ -84,7 +84,7 @@ export const CustomerConsentCard: React.FC<CustomerConsentCardProps> = ({
                 ? "Verified by the customer. Handset scanning and ID capture unlocked."
                 : needsFreshConsent
                   ? "The customer name, item, or value has changed since approval. Please request consent again."
-                  : "Send the customer a secure link and 6-digit code. They agree to terms first — only then can their ID be photographed and handset registered."}
+                  : "Optional: Send the customer a secure link and 6-digit code to review and agree to terms. If you don't want to collect consent, you can leave this and continue."}
             </p>
 
             {isApproved && consent && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import Header from "@/components/shared/customer/Header";
 import Sidebar from "@/components/shared/customer/Sidebar";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -11,7 +12,13 @@ export default function CustomerLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
   const [openSidebar, setOpenSidebar] = useState(false);
+
+  // Public token-based consent page renders standalone without dashboard shell
+  if (pathname?.startsWith("/customer/consent")) {
+    return <>{children}</>;
+  }
 
   return (
     <ShopProvider>
