@@ -302,7 +302,15 @@ export function RepairPartsInventory() {
                         </span>
                       </td>
                       <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground">
-                        {p.sku}
+                        <div>{p.sku}</div>
+                        {(p.supplierComparison?.latestPurchase?.stamp ||
+                          p.supplierComparison?.cheapestSupplier?.stamp) && (
+                          <div className="text-[10px] text-lime-600 dark:text-lime-400 mt-0.5">
+                            Stamp:{" "}
+                            {p.supplierComparison?.latestPurchase?.stamp ||
+                              p.supplierComparison?.cheapestSupplier?.stamp}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-right font-medium text-muted-foreground">
                         £{(p.costPrice ?? 0).toFixed(2)}
@@ -360,29 +368,29 @@ export function RepairPartsInventory() {
         open={Boolean(adjustingPart)}
         onOpenChange={(open) => !open && setAdjustingPart(null)}
       >
-        <DialogContent className="max-w-md bg-slate-900 border border-slate-800 text-white rounded-2xl p-6 shadow-2xl">
+        <DialogContent className="sm:max-w-md block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-2xl p-6 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-white flex items-center gap-2">
-              <RotateCcw className="w-5 h-5 text-lime-400" /> Adjust Existing Stock Count
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <RotateCcw className="w-5 h-5 text-lime-600 dark:text-lime-400" /> Adjust Existing Stock Count
             </DialogTitle>
           </DialogHeader>
 
           {adjustingPart && (
             <div className="space-y-4 my-2 text-xs">
-              <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-1">
-                <div className="font-bold text-sm text-white">
+              <div className="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1">
+                <div className="font-bold text-sm text-slate-900 dark:text-white">
                   {adjustingPart.category} ({adjustingPart.quality})
                 </div>
-                <div className="text-slate-400">
+                <div className="text-slate-500 dark:text-slate-400">
                   {adjustingPart.brand} {adjustingPart.modelName} — {adjustingPart.modelCode}
                 </div>
-                <div className="text-[11px] font-mono text-lime-400">{adjustingPart.sku}</div>
+                <div className="text-[11px] font-mono text-lime-600 dark:text-lime-400">{adjustingPart.sku}</div>
               </div>
 
-              <div className="flex items-center justify-between p-3 bg-slate-950 rounded-xl border border-slate-800">
+              <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800">
                 <div>
-                  <div className="text-slate-400 text-[11px]">Current On Hand</div>
-                  <div className="text-xl font-bold text-white">
+                  <div className="text-slate-500 dark:text-slate-400 text-[11px]">Current On Hand</div>
+                  <div className="text-xl font-bold text-slate-900 dark:text-white">
                     {adjustingPart.stock?.onHand ?? 0}
                   </div>
                   <div className="text-[10px] text-slate-500">
@@ -394,7 +402,7 @@ export function RepairPartsInventory() {
                   <button
                     type="button"
                     onClick={() => setAdjustedQty((q) => Math.max(0, q - 1))}
-                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold text-sm cursor-pointer"
+                    className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white flex items-center justify-center font-bold text-sm cursor-pointer"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
@@ -403,12 +411,12 @@ export function RepairPartsInventory() {
                     min="0"
                     value={adjustedQty}
                     onChange={(e) => setAdjustedQty(Math.max(0, parseInt(e.target.value) || 0))}
-                    className="w-16 h-9 bg-slate-900 border-slate-700 text-white font-mono font-bold text-center text-sm"
+                    className="w-16 h-9 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-mono font-bold text-center text-sm"
                   />
                   <button
                     type="button"
                     onClick={() => setAdjustedQty((q) => q + 1)}
-                    className="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center font-bold text-sm cursor-pointer"
+                    className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white flex items-center justify-center font-bold text-sm cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
@@ -416,14 +424,14 @@ export function RepairPartsInventory() {
               </div>
 
               <div>
-                <label className="text-slate-300 font-semibold block mb-1">
+                <label className="text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                   Reason for Adjustment <span className="text-red-400">*</span>
                 </label>
                 <Input
                   placeholder="e.g. Broken in storage, Count correction, Audit mismatch"
                   value={adjustmentReason}
                   onChange={(e) => setAdjustmentReason(e.target.value)}
-                  className="bg-slate-950 border-slate-800 text-white text-xs h-9"
+                  className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9"
                 />
               </div>
 
@@ -432,7 +440,7 @@ export function RepairPartsInventory() {
                   type="button"
                   variant="outline"
                   onClick={() => setAdjustingPart(null)}
-                  className="flex-1 bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700 hover:text-white"
+                  className="flex-1 bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:text-white"
                 >
                   Cancel
                 </Button>
@@ -452,30 +460,30 @@ export function RepairPartsInventory() {
 
       {/* Movements History Dialog */}
       <Dialog open={isMovementsOpen} onOpenChange={setIsMovementsOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-slate-900 border border-slate-800 text-white rounded-2xl p-6 shadow-2xl">
+        <DialogContent className="sm:max-w-2xl block max-h-[85vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-2xl p-6 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-white flex items-center gap-2">
-              <History className="w-5 h-5 text-lime-400" /> Stock Movement History
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <History className="w-5 h-5 text-lime-600 dark:text-lime-400" /> Stock Movement History
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-2 mt-3">
             {loadingMovements ? (
-              <div className="text-center py-8 text-xs text-slate-400">Loading movements...</div>
+              <div className="text-center py-8 text-xs text-slate-500 dark:text-slate-400">Loading movements...</div>
             ) : !movements || movements.length === 0 ? (
-              <div className="text-center py-8 text-xs text-slate-400">No stock movements recorded yet.</div>
+              <div className="text-center py-8 text-xs text-slate-500 dark:text-slate-400">No stock movements recorded yet.</div>
             ) : (
               movements.map((m) => (
                 <div
                   key={m._id}
-                  className="p-3 bg-slate-950 rounded-xl border border-slate-800/80 flex items-center justify-between text-xs"
+                  className="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs"
                 >
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                           m.type === "delivery"
-                            ? "bg-lime-500/10 text-lime-400 border border-lime-500/20"
+                            ? "bg-lime-500/10 text-lime-600 dark:text-lime-400 border border-lime-500/20"
                             : m.type === "used"
                             ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                             : m.type === "reservation"
@@ -485,22 +493,22 @@ export function RepairPartsInventory() {
                       >
                         {m.type}
                       </span>
-                      <span className="font-semibold text-white">
+                      <span className="font-semibold text-slate-900 dark:text-white">
                         {m.variantId?.category} — {m.variantId?.modelName} ({m.variantId?.quality})
                       </span>
                     </div>
                     {m.reason && (
-                      <div className="text-[11px] text-slate-400">Reason: {m.reason}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">Reason: {m.reason}</div>
                     )}
                     {m.supplierName && (
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
                         Supplier: {m.supplierName} {m.supplierStamp ? `(${m.supplierStamp})` : ""}
                       </div>
                     )}
                   </div>
 
                   <div className="text-right">
-                    <div className="font-bold text-sm text-white">
+                    <div className="font-bold text-sm text-slate-900 dark:text-white">
                       {m.type === "delivery" || m.type === "return" ? `+${m.quantity}` : `-${m.quantity}`}
                     </div>
                     <div className="text-[10px] text-slate-500">

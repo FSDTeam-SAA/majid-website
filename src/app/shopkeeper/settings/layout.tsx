@@ -48,11 +48,11 @@ const tabs: SettingsTab[] = [
     icon: QrCode,
   },
   { label: "Profile", href: "/shopkeeper/settings/profile", icon: User },
-  {
-    label: "Payment Setup",
-    href: "/shopkeeper/settings/payment-setup",
-    icon: CreditCard,
-  },
+  // {
+  //   label: "Payment Setup",
+  //   href: "/shopkeeper/settings/payment-setup",
+  //   icon: CreditCard,
+  // },
   {
     label: "Invoice & Tax",
     href: "/shopkeeper/settings/invoice",

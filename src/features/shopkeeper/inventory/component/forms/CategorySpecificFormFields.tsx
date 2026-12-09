@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -138,6 +138,79 @@ interface CategorySpecificFormFieldsProps {
   onChange: (field: keyof CategoryFormAttributes, value: unknown) => void;
 }
 
+const CUSTOM_STORAGE_SENTINEL = "__custom__";
+
+function StorageSelectWithCustom({
+  value,
+  defaultValue,
+  options,
+  placeholder,
+  onChange,
+}: {
+  value?: string;
+  defaultValue: string;
+  options: readonly string[];
+  placeholder?: string;
+  onChange: (val: string) => void;
+}) {
+  const [forceCustom, setForceCustom] = useState(false);
+  const current = value ?? "";
+  const isCustomValue = Boolean(current && !options.includes(current));
+  const showCustomInput = forceCustom || isCustomValue;
+
+  if (showCustomInput) {
+    return (
+      <div className="mt-1 flex items-center gap-2">
+        <Input
+          placeholder={placeholder || "Enter custom storage (e.g. 256 GB)"}
+          value={current}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-11 rounded-xl flex-1"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setForceCustom(false);
+            if (!options.includes(current)) {
+              onChange(defaultValue);
+            }
+          }}
+          className="h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer"
+        >
+          Presets
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <Select
+      value={current || defaultValue}
+      onValueChange={(val) => {
+        if (val === CUSTOM_STORAGE_SENTINEL) {
+          setForceCustom(true);
+          onChange("");
+        } else {
+          setForceCustom(false);
+          onChange(val);
+        }
+      }}
+    >
+      <SelectTrigger className="mt-1 h-11 rounded-xl">
+        <SelectValue placeholder="Select storage" />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((s) => (
+          <SelectItem key={s} value={s}>
+            {s}
+          </SelectItem>
+        ))}
+        <SelectItem value={CUSTOM_STORAGE_SENTINEL}>Custom...</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
 export function CategorySpecificFormFields({
   categoryKey = "",
   categoryName = "",
@@ -188,21 +261,13 @@ export function CategorySpecificFormFields({
           <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
             Storage
           </Label>
-          <Select
-            value={values.storage || "128 GB"}
-            onValueChange={(val) => onChange("storage", val)}
-          >
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue placeholder="Select storage" />
-            </SelectTrigger>
-            <SelectContent>
-              {["64 GB", "128 GB", "256 GB", "512 GB", "1 TB"].map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <StorageSelectWithCustom
+            value={values.storage}
+            defaultValue="128 GB"
+            options={["64 GB", "128 GB", "256 GB", "512 GB", "1 TB"]}
+            placeholder="e.g. 32 GB, 2 TB"
+            onChange={(val) => onChange("storage", val)}
+          />
         </div>
 
         <div>
@@ -216,29 +281,6 @@ export function CategorySpecificFormFields({
             onChange={(e) => onChange("batteryHealth", e.target.value)}
             className="mt-1 h-11 rounded-xl"
           />
-        </div>
-
-        <div>
-          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Physical Condition
-          </Label>
-          <Select
-            value={values.condition || "Like New"}
-            onValueChange={(val) => onChange("condition", val)}
-          >
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue placeholder="Select condition" />
-            </SelectTrigger>
-            <SelectContent>
-              {["Brand New", "Like New", "Excellent", "Good", "Fair"].map(
-                (c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
         </div>
 
         <div className="col-span-1 md:col-span-2">
@@ -287,23 +329,13 @@ export function CategorySpecificFormFields({
           <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
             Storage
           </Label>
-          <Select
-            value={values.storage || "128 GB"}
-            onValueChange={(val) => onChange("storage", val)}
-          >
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue placeholder="Select storage" />
-            </SelectTrigger>
-            <SelectContent>
-              {["64 GB", "128 GB", "256 GB", "512 GB", "1 TB", "2 TB"].map(
-                (s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
+          <StorageSelectWithCustom
+            value={values.storage}
+            defaultValue="128 GB"
+            options={["64 GB", "128 GB", "256 GB", "512 GB", "1 TB", "2 TB"]}
+            placeholder="e.g. 32 GB, 4 TB"
+            onChange={(val) => onChange("storage", val)}
+          />
         </div>
 
         <div>
@@ -328,29 +360,6 @@ export function CategorySpecificFormFields({
             onChange={(e) => onChange("color", e.target.value)}
             className="mt-1 h-11 rounded-xl"
           />
-        </div>
-
-        <div>
-          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Condition
-          </Label>
-          <Select
-            value={values.condition || "Like New"}
-            onValueChange={(val) => onChange("condition", val)}
-          >
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue placeholder="Select condition" />
-            </SelectTrigger>
-            <SelectContent>
-              {["Brand New", "Like New", "Excellent", "Good", "Fair"].map(
-                (c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
         </div>
 
         <div>
@@ -429,27 +438,19 @@ export function CategorySpecificFormFields({
           <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
             Storage (SSD)
           </Label>
-          <Select
-            value={values.storage || "512 GB SSD"}
-            onValueChange={(val) => onChange("storage", val)}
-          >
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue placeholder="Select storage" />
-            </SelectTrigger>
-            <SelectContent>
-              {[
-                "256 GB SSD",
-                "512 GB SSD",
-                "1 TB SSD",
-                "2 TB SSD",
-                "4 TB SSD",
-              ].map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <StorageSelectWithCustom
+            value={values.storage}
+            defaultValue="512 GB SSD"
+            options={[
+              "256 GB SSD",
+              "512 GB SSD",
+              "1 TB SSD",
+              "2 TB SSD",
+              "4 TB SSD",
+            ]}
+            placeholder="e.g. 128 GB SSD, 8 TB SSD"
+            onChange={(val) => onChange("storage", val)}
+          />
         </div>
 
         <div>
@@ -490,29 +491,6 @@ export function CategorySpecificFormFields({
             onChange={(e) => onChange("color", e.target.value)}
             className="mt-1 h-11 rounded-xl"
           />
-        </div>
-
-        <div>
-          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Condition
-          </Label>
-          <Select
-            value={values.condition || "Like New"}
-            onValueChange={(val) => onChange("condition", val)}
-          >
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue placeholder="Select condition" />
-            </SelectTrigger>
-            <SelectContent>
-              {["Brand New", "Like New", "Excellent", "Good", "Fair"].map(
-                (c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
         </div>
 
         <div>
@@ -623,29 +601,6 @@ export function CategorySpecificFormFields({
                 onChange={(e) => onChange("storage", e.target.value)}
                 className="mt-1 h-11 rounded-xl"
               />
-            </div>
-
-            <div>
-              <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Condition
-              </Label>
-              <Select
-                value={values.condition || "Like New"}
-                onValueChange={(val) => onChange("condition", val)}
-              >
-                <SelectTrigger className="mt-1 h-11 rounded-xl">
-                  <SelectValue placeholder="Select condition" />
-                </SelectTrigger>
-                <SelectContent>
-                  {["Brand New", "Like New", "Excellent", "Good", "Fair"].map(
-                    (c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ),
-                  )}
-                </SelectContent>
-              </Select>
             </div>
 
             <div>
@@ -1589,27 +1544,6 @@ export function CategorySpecificFormFields({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Condition
-            </Label>
-            <Select
-              value={values.condition || "New"}
-              onValueChange={(val) => onChange("condition", val)}
-            >
-              <SelectTrigger className="mt-1 h-11 rounded-xl">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {["New", "Like New", "Good condition", "Fair"].map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div>
-            <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
               Serial number (Optional)
             </Label>
             <Input
@@ -1824,29 +1758,6 @@ export function CategorySpecificFormFields({
 
         <div>
           <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Condition
-          </Label>
-          <Select
-            value={values.condition || "Like New"}
-            onValueChange={(val) => onChange("condition", val)}
-          >
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {["Brand New", "Like New", "Excellent", "Good", "Fair"].map(
-                (c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ),
-              )}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div>
-          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
             Serial number
           </Label>
           <Input
@@ -2029,27 +1940,6 @@ export function CategorySpecificFormFields({
             onChange={(e) => onChange("color", e.target.value)}
             className="mt-1 h-11 rounded-xl"
           />
-        </div>
-
-        <div>
-          <Label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-            Condition
-          </Label>
-          <Select
-            value={values.condition || "New"}
-            onValueChange={(val) => onChange("condition", val)}
-          >
-            <SelectTrigger className="mt-1 h-11 rounded-xl">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {["New", "Like New", "Good condition", "Fair"].map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
 
         <div className="col-span-1 md:col-span-2">

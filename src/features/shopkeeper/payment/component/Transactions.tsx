@@ -52,7 +52,9 @@ export default function Transactions() {
   const shopkeeperId = shopkeeper?._id;
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [timeFilter, setTimeFilter] = useState("all");
+  const [timeFilter, setTimeFilter] = useState<"all" | "today" | "yesterday">(
+    "all",
+  );
   const {
     data: response,
     isLoading,
@@ -100,42 +102,62 @@ export default function Transactions() {
   });
 
   const combinedRows = useMemo(() => {
-    const invoiceEntries = invoices.map((inv: any) => ({
-      kind: "invoice" as const,
-      id: inv._id,
-      sortTime: new Date(inv.createdAt).getTime(),
-      createdAt: inv.createdAt,
-      inv,
-    }));
+    const invoiceEntries = invoices.map((inv: any) => {
+      const rawDate =
+        inv.createdAt || inv.issueDate || inv.date || inv.updatedAt;
+      const parsedTime = rawDate ? new Date(rawDate).getTime() : 0;
+      return {
+        kind: "invoice" as const,
+        id: inv._id,
+        sortTime: Number.isNaN(parsedTime) ? 0 : parsedTime,
+        createdAt: rawDate,
+        inv,
+      };
+    });
 
     const handoverEntries = (cashTxSummary?.handovers || [])
       .filter((h) => h.status !== "cancelled")
-      .map((h) => ({
-        kind: "handover" as const,
-        id: `handover-${h.id}`,
-        sortTime: new Date(h.createdAt).getTime(),
-        createdAt: h.createdAt,
-        h,
-      }));
+      .map((h) => {
+        const parsedTime = h.createdAt ? new Date(h.createdAt).getTime() : 0;
+        return {
+          kind: "handover" as const,
+          id: `handover-${h.id}`,
+          sortTime: Number.isNaN(parsedTime) ? 0 : parsedTime,
+          createdAt: h.createdAt,
+          h,
+        };
+      });
 
     let result = [...invoiceEntries, ...handoverEntries].sort(
       (a, b) => b.sortTime - a.sortTime,
     );
 
     if (timeFilter !== "all") {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
 
-      const yesterday = new Date(today);
-      yesterday.setDate(yesterday.getDate() - 1);
+      const tomorrowStart = new Date(todayStart);
+      tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+
+      const yesterdayStart = new Date(todayStart);
+      yesterdayStart.setDate(yesterdayStart.getDate() - 1);
 
       result = result.filter((entry) => {
-        const entryDate = new Date(entry.createdAt);
+        if (!entry.createdAt) return false;
+        const entryTime = new Date(entry.createdAt).getTime();
+        if (Number.isNaN(entryTime)) return false;
+
         if (timeFilter === "today") {
-          return entryDate >= today;
+          return (
+            entryTime >= todayStart.getTime() &&
+            entryTime < tomorrowStart.getTime()
+          );
         }
         if (timeFilter === "yesterday") {
-          return entryDate >= yesterday && entryDate < today;
+          return (
+            entryTime >= yesterdayStart.getTime() &&
+            entryTime < todayStart.getTime()
+          );
         }
         return true;
       });
@@ -308,22 +330,25 @@ export default function Transactions() {
               </div>
 
               {/* Time Filters */}
-              <div className="flex bg-slate-100 p-1 rounded-xl w-full sm:w-auto overflow-x-auto hide-scrollbar">
+              <div className="relative z-10 flex bg-slate-100 p-1 rounded-xl w-full sm:w-auto overflow-x-auto hide-scrollbar">
                 <button
+                  type="button"
                   onClick={() => setTimeFilter("all")}
-                  className={`flex-1 sm:flex-none px-4 py-1.5 text-xs font-bold rounded-lg transition-all whitespace-nowrap ${timeFilter === "all" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`flex-1 sm:flex-none px-4 py-1.5 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${timeFilter === "all" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   All Time
                 </button>
                 <button
+                  type="button"
                   onClick={() => setTimeFilter("today")}
-                  className={`flex-1 sm:flex-none px-4 py-1.5 text-xs font-bold rounded-lg transition-all whitespace-nowrap ${timeFilter === "today" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`flex-1 sm:flex-none px-4 py-1.5 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${timeFilter === "today" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Today
                 </button>
                 <button
+                  type="button"
                   onClick={() => setTimeFilter("yesterday")}
-                  className={`flex-1 sm:flex-none px-4 py-1.5 text-xs font-bold rounded-lg transition-all whitespace-nowrap ${timeFilter === "yesterday" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`flex-1 sm:flex-none px-4 py-1.5 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${timeFilter === "yesterday" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Yesterday
                 </button>
