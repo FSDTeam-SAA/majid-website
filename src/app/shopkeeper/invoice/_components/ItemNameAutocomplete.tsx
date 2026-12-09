@@ -2,9 +2,11 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
-import { ChevronDown, Smartphone } from "lucide-react";
+import { ChevronDown, Loader2, Smartphone } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { searchDeviceCatalog } from "@/features/shopkeeper/inventory/data/deviceCatalog";
+import { searchCatalogProductsApi } from "@/features/shopkeeper/scanDevice/api/scanDevice.api";
+import type { CatalogProductItem } from "@/features/shopkeeper/scanDevice/types/scanDevice.types";
 
 export interface ItemNameAutocompleteProps {
   value?: string | number | null;
@@ -26,6 +28,8 @@ export function ItemNameAutocomplete({
   className,
 }: ItemNameAutocompleteProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [remoteCatalog, setRemoteCatalog] = useState<CatalogProductItem[]>([]);
+  const [isSearchingCatalog, setIsSearchingCatalog] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -40,6 +44,42 @@ export function ItemNameAutocomplete({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    const q = String(value ?? "").trim();
+    if (!isOpen || q.length < 2) {
+      setRemoteCatalog([]);
+      setIsSearchingCatalog(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsSearchingCatalog(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { results } = await searchCatalogProductsApi({
+          query: q,
+          limit: 25,
+        });
+        if (!cancelled) {
+          setRemoteCatalog(Array.isArray(results) ? results : []);
+        }
+      } catch {
+        if (!cancelled) {
+          setRemoteCatalog([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsSearchingCatalog(false);
+        }
+      }
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [value, isOpen]);
 
   const filteredItems = useMemo(() => {
     const q = String(value ?? "")
@@ -69,7 +109,36 @@ export function ItemNameAutocomplete({
       }
     }
 
-    // 2. Common device catalog suggestions
+    // 2. Master catalogue API results (Full database catalog)
+    const remoteCatalogMatches: any[] = [];
+    for (const item of remoteCatalog) {
+      const displayName =
+        item.deviceName ||
+        item.model ||
+        [item.brand, item.model].filter(Boolean).join(" ").trim();
+      if (!displayName) continue;
+      const key =
+        `${displayName}-${item.storage || ""}-${item.colour || ""}`.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        seen.add(displayName.toLowerCase());
+        remoteCatalogMatches.push({
+          masterCatalogueId: item._id,
+          itemName: displayName,
+          brand: item.brand || "",
+          storage: item.storage || "",
+          color: item.colour || "",
+          condition: "new",
+          currentState: "new",
+          barcode: item.barcode || item.ean || item.upc || "",
+          sku: item.sku || item.partNumber || item.modelNumber || "",
+          image: item.imageUrl ? { url: item.imageUrl } : undefined,
+          source: "catalog",
+        });
+      }
+    }
+
+    // 3. Local static device catalog suggestions (Fallback/supplement)
     const catalogResults = searchDeviceCatalog(q, 35);
     const catalogMatches: any[] = [];
     for (const device of catalogResults) {
@@ -91,12 +160,13 @@ export function ItemNameAutocomplete({
     }
 
     const maxInventory = q ? 15 : 10;
-    const maxCatalog = q ? 20 : 15;
+    const maxCatalog = q ? 30 : 15;
+    const combinedCatalog = [...remoteCatalogMatches, ...catalogMatches];
     return [
       ...inventoryMatches.slice(0, maxInventory),
-      ...catalogMatches.slice(0, maxCatalog),
+      ...combinedCatalog.slice(0, maxCatalog),
     ];
-  }, [value, inventoryItems]);
+  }, [value, inventoryItems, remoteCatalog]);
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -137,7 +207,10 @@ export function ItemNameAutocomplete({
                     ? "Suggestions"
                     : "Common Devices & Inventory"}
                 </span>
-                <span className="text-[10px] font-medium text-primary font-mono">
+                <span className="text-[10px] font-medium text-primary font-mono flex items-center gap-1">
+                  {isSearchingCatalog && (
+                    <Loader2 size={10} className="animate-spin" />
+                  )}
                   {filteredItems.length} suggestions
                 </span>
               </div>

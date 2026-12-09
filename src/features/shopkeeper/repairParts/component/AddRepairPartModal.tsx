@@ -25,13 +25,11 @@ import {
   Cpu,
   Search,
   Plus,
-  Minus,
   Check,
   ArrowLeft,
   ArrowRight,
   Store,
   Truck,
-  AlertTriangle,
   Info,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,7 +41,6 @@ import {
 } from "../types";
 import {
   useAddStockDelivery,
-  useAdjustPartStock,
   useDeviceCatalogue,
   useRepairParts,
 } from "../hooks/useRepairParts";
@@ -130,11 +127,8 @@ export function AddRepairPartModal({
   const [isManualModel, setIsManualModel] = useState(false);
   const [screenPlacement, setScreenPlacement] = useState<"Inner screen" | "Cover screen">("Inner screen");
 
-  // Step 4: Quality & Quick Adjustment
+  // Step 4: Quality selection
   const [selectedQuality, setSelectedQuality] = useState<PartQuality>("Original");
-  const [stagedAdjustments, setStagedAdjustments] = useState<Record<string, number>>({});
-  const [adjustmentReason, setAdjustmentReason] = useState("");
-  const [isSavingAdjustment, setIsSavingAdjustment] = useState(false);
 
   // Step 5: Stock Details (Delivery)
   const [sku, setSku] = useState("");
@@ -160,10 +154,9 @@ export function AddRepairPartModal({
   const [showReviewDialog, setShowReviewDialog] = useState(false);
 
   const addDeliveryMutation = useAddStockDelivery();
-  const adjustStockMutation = useAdjustPartStock();
 
   // Load existing parts for this model & category to display existing counts
-  const { data: existingParts, refetch: refetchExisting } = useRepairParts({
+  const { data: existingParts } = useRepairParts({
     category,
     brand,
     modelCode: selectedModel ? selectedModel.modelCode : manualModelCode,
@@ -222,12 +215,19 @@ export function AddRepairPartModal({
     }
   }, [category, selectedQuality]);
 
-  // Initialize store allocation
+  const hasMultiStore = Boolean(shops && shops.length > 1);
+  const effectiveDeliveryQty = hasMultiStore
+    ? allocations.reduce((sum, a) => sum + (Number(a.quantity) || 0), 0)
+    : deliveryQty;
+
+  // Initialize store allocation once when active shop is available
   useEffect(() => {
     if (currentShopId) {
-      setAllocations([{ shopId: currentShopId, quantity: deliveryQty }]);
+      setAllocations((prev) =>
+        prev.length > 0 ? prev : [{ shopId: currentShopId, quantity: 1 }]
+      );
     }
-  }, [currentShopId, deliveryQty]);
+  }, [currentShopId]);
 
   // Auto-generate suggested SKU
   useEffect(() => {
@@ -258,54 +258,6 @@ export function AddRepairPartModal({
     };
   };
 
-  const handleStageAdjustment = (q: PartQuality, delta: number) => {
-    const current = getQualityCounts(q).onHand;
-    const staged = stagedAdjustments[q] !== undefined ? stagedAdjustments[q] : current;
-    const next = staged + delta;
-    if (next < 0) {
-      toast.error("Stock count cannot be negative");
-      return;
-    }
-    setStagedAdjustments((prev) => ({ ...prev, [q]: next }));
-  };
-
-  const handleSaveAdjustments = async () => {
-    if (!adjustmentReason.trim()) {
-      toast.error("Please provide a reason when saving an adjustment");
-      return;
-    }
-
-    const pendingQualities = Object.keys(stagedAdjustments) as PartQuality[];
-    if (pendingQualities.length === 0) {
-      toast.info("No adjustments staged");
-      return;
-    }
-
-    setIsSavingAdjustment(true);
-    try {
-      for (const q of pendingQualities) {
-        const counts = getQualityCounts(q);
-        if (!counts.variantId) {
-          toast.error(`No existing record found for ${q}. Add initial stock first.`);
-          continue;
-        }
-        await adjustStockMutation.mutateAsync({
-          variantId: counts.variantId,
-          shopId: currentShopId,
-          newQuantity: stagedAdjustments[q],
-          reason: adjustmentReason.trim(),
-        });
-      }
-      setStagedAdjustments({});
-      setAdjustmentReason("");
-      await refetchExisting();
-    } catch {
-      // Handled in mutation
-    } finally {
-      setIsSavingAdjustment(false);
-    }
-  };
-
   const activeModelTitle = isManualModel
     ? `${manualModelName} (${manualYear || "N/A"}) — ${manualModelCode}`
     : selectedModel
@@ -330,7 +282,7 @@ export function AddRepairPartModal({
     const numCost = parseFloat(costPrice) || 0;
     const numSell = parseFloat(sellingPrice) || 0;
 
-    if (deliveryQty <= 0) {
+    if (effectiveDeliveryQty <= 0) {
       toast.error("Delivery quantity must be a positive whole number");
       return;
     }
@@ -356,13 +308,15 @@ export function AddRepairPartModal({
         costPrice: numCost,
         minStockLevel: minStockReminder,
       },
-      deliveryQuantity: deliveryQty,
+      deliveryQuantity: effectiveDeliveryQty,
       costPrice: numCost,
       sellingPrice: numSell,
       supplierName: supplierName.trim() || undefined,
       supplierStamp: supplierStamp.trim() || undefined,
       minStockReminder,
-      allocations,
+      allocations: hasMultiStore
+        ? allocations
+        : [{ shopId: currentShopId, quantity: effectiveDeliveryQty }],
     };
 
     try {
@@ -377,18 +331,18 @@ export function AddRepairPartModal({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 bg-slate-900 border border-slate-800 text-white rounded-2xl shadow-2xl">
+        <DialogContent className="sm:max-w-3xl block max-h-[92vh] overflow-y-auto p-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-2xl shadow-2xl">
           {/* Header */}
-          <div className="sticky top-0 z-20 bg-slate-900/95 backdrop-blur-md px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+          <div className="sticky top-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-6 py-4 pr-12 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-lime-500/10 border border-lime-500/30 flex items-center justify-center text-lime-400">
+              <div className="w-9 h-9 rounded-xl bg-lime-500/10 border border-lime-500/30 flex items-center justify-center text-lime-600 dark:text-lime-400">
                 <Smartphone className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-lg font-bold text-white tracking-tight">
+                <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                   Repair Parts Stock Intake
                 </DialogTitle>
-                <p className="text-xs text-slate-400 font-medium">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                   Add deliveries and quick-adjust replacement stock
                 </p>
               </div>
@@ -403,8 +357,8 @@ export function AddRepairPartModal({
                     s === step
                       ? "w-7 bg-lime-400"
                       : s < step
-                      ? "w-2 bg-slate-600"
-                      : "w-2 bg-slate-800"
+                      ? "w-2 bg-slate-400 dark:bg-slate-600"
+                      : "w-2 bg-slate-100 dark:bg-slate-800"
                   }`}
                 />
               ))}
@@ -413,19 +367,19 @@ export function AddRepairPartModal({
 
           {/* Context pill banner */}
           {step > 1 && (
-            <div className="bg-slate-950/60 px-6 py-2 border-b border-slate-800/80 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-slate-400 font-semibold">Active Selection:</span>
-              <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700">
+            <div className="bg-slate-50 dark:bg-slate-950/60 px-6 py-2 border-b border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-500 dark:text-slate-400 font-semibold">Active Selection:</span>
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700">
                 {category}
               </span>
               <span className="text-slate-600">/</span>
-              <span className="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700">
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700">
                 {deviceType} • {brand}
               </span>
               {selectedModel && (
                 <>
                   <span className="text-slate-600">/</span>
-                  <span className="px-2 py-0.5 rounded-md bg-lime-500/10 text-lime-300 border border-lime-500/20 truncate max-w-[240px]">
+                  <span className="px-2 py-0.5 rounded-md bg-lime-500/10 text-lime-700 dark:text-lime-300 border border-lime-500/20 truncate max-w-[240px]">
                     {selectedModel.modelName} ({selectedModel.modelCode})
                   </span>
                 </>
@@ -439,8 +393,8 @@ export function AddRepairPartModal({
             {step === 1 && (
               <div className="space-y-4">
                 <div>
-                  <h3 className="text-base font-bold text-white">1. Choose a Category</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">1. Choose a Category</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Select the repair component type (icons only, no photo uploads)
                   </p>
                 </div>
@@ -456,24 +410,24 @@ export function AddRepairPartModal({
                         onClick={() => setCategory(c.id)}
                         className={`p-3.5 rounded-xl border text-left transition-all duration-150 flex flex-col justify-between gap-3 group cursor-pointer ${
                           isSelected
-                            ? "bg-slate-800 border-lime-400/80 shadow-md ring-1 ring-lime-400/40"
-                            : "bg-slate-900/90 border-slate-800 hover:border-slate-700 hover:bg-slate-850"
+                            ? "bg-slate-100 dark:bg-slate-800 border-lime-400/80 shadow-md ring-1 ring-lime-400/40"
+                            : "bg-slate-50 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:bg-slate-100 dark:bg-slate-800"
                         }`}
                       >
                         <div
                           className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
                             isSelected
                               ? "bg-lime-400 text-slate-950"
-                              : "bg-slate-800 text-slate-300 group-hover:text-white"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:text-white"
                           }`}
                         >
                           <Icon className="w-5 h-5" />
                         </div>
                         <div>
-                          <div className="font-semibold text-xs text-slate-100 leading-tight">
+                          <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 leading-tight">
                             {c.name}
                           </div>
-                          <div className="text-[10.5px] text-slate-400 mt-0.5 truncate">
+                          <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                             {c.description}
                           </div>
                         </div>
@@ -488,15 +442,15 @@ export function AddRepairPartModal({
             {step === 2 && (
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-base font-bold text-white">2. Choose Device Compatibility</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">2. Choose Device Compatibility</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Specify the device type and compatible brand the replacement fits
                   </p>
                 </div>
 
                 {/* Device Type */}
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-300">Device Type</Label>
+                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Device Type</Label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     {DEVICE_TYPES.map((t) => {
                       const isSel = deviceType === t;
@@ -507,8 +461,8 @@ export function AddRepairPartModal({
                           onClick={() => setDeviceType(t)}
                           className={`py-3 px-4 rounded-xl border text-center font-semibold text-xs transition-all cursor-pointer ${
                             isSel
-                              ? "bg-slate-800 border-lime-400 text-lime-400 ring-1 ring-lime-400/40"
-                              : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/60"
+                              ? "bg-slate-100 dark:bg-slate-800 border-lime-400 text-lime-600 dark:text-lime-400 ring-1 ring-lime-400/40"
+                              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:bg-slate-800/60"
                           }`}
                         >
                           {t}
@@ -521,14 +475,14 @@ export function AddRepairPartModal({
                 {/* Compatible Brand */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold text-slate-300">
+                    <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Compatible Brand (Device Brand)
                     </Label>
                     {!isAddingBrand && (
                       <button
                         type="button"
                         onClick={() => setIsAddingBrand(true)}
-                        className="text-[11px] font-medium text-lime-400 hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-medium text-lime-600 dark:text-lime-400 hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3 h-3" /> Add missing brand
                       </button>
@@ -541,7 +495,7 @@ export function AddRepairPartModal({
                         placeholder="e.g. Motorola or Nothing"
                         value={customBrand}
                         onChange={(e) => setCustomBrand(e.target.value)}
-                        className="bg-slate-950 border-slate-800 text-white text-xs h-9"
+                        className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9"
                       />
                       <Button
                         type="button"
@@ -562,7 +516,7 @@ export function AddRepairPartModal({
                         variant="ghost"
                         size="sm"
                         onClick={() => setIsAddingBrand(false)}
-                        className="text-slate-400 text-xs"
+                        className="text-slate-500 dark:text-slate-400 text-xs"
                       >
                         Cancel
                       </Button>
@@ -578,8 +532,8 @@ export function AddRepairPartModal({
                             onClick={() => setBrand(b)}
                             className={`py-2 px-3 rounded-lg border text-center font-medium text-xs transition-all cursor-pointer ${
                               isSel
-                                ? "bg-slate-800 border-lime-400 text-lime-400 ring-1 ring-lime-400/40"
-                                : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700"
+                                ? "bg-slate-100 dark:bg-slate-800 border-lime-400 text-lime-600 dark:text-lime-400 ring-1 ring-lime-400/40"
+                                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:border-slate-700"
                             }`}
                           >
                             {b}
@@ -597,8 +551,8 @@ export function AddRepairPartModal({
               <div className="space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-base font-bold text-white">3. Search & Select Exact Model</h3>
-                    <p className="text-xs text-slate-400">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">3. Search & Select Exact Model</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Matches product name, release year, or exact UK/EU model code
                     </p>
                   </div>
@@ -608,7 +562,7 @@ export function AddRepairPartModal({
                       setIsManualModel(!isManualModel);
                       setSelectedModel(null);
                     }}
-                    className="text-xs text-lime-400 hover:underline font-semibold cursor-pointer"
+                    className="text-xs text-lime-600 dark:text-lime-400 hover:underline font-semibold cursor-pointer"
                   >
                     {isManualModel ? "Search Catalogue" : "Enter Manually"}
                   </button>
@@ -617,23 +571,23 @@ export function AddRepairPartModal({
                 {!isManualModel ? (
                   <div className="space-y-3">
                     <div className="relative">
-                      <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                      <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500 dark:text-slate-400" />
                       <Input
                         placeholder={`Search ${brand} model by name, year or code (e.g. A2643, SM-S928B)...`}
                         value={modelSearch}
                         onChange={(e) => setModelSearch(e.target.value)}
-                        className="pl-9 bg-slate-950 border-slate-800 text-white placeholder:text-slate-500 text-xs h-9 rounded-xl"
+                        className="pl-9 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-500 text-xs h-9 rounded-xl"
                       />
                     </div>
 
-                    <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 border border-slate-800 rounded-xl p-2 bg-slate-950/70">
+                    <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 border border-slate-200 dark:border-slate-800 rounded-xl p-2 bg-slate-50 dark:bg-slate-950/70">
                       {catalogueList.length === 0 ? (
-                        <div className="p-4 text-center text-xs text-slate-400">
+                        <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
                           No matching {brand} models found. Try another search or{" "}
                           <button
                             type="button"
                             onClick={() => setIsManualModel(true)}
-                            className="text-lime-400 underline font-semibold"
+                            className="text-lime-600 dark:text-lime-400 underline font-semibold"
                           >
                             enter manually
                           </button>
@@ -651,8 +605,8 @@ export function AddRepairPartModal({
                               onClick={() => setSelectedModel(m)}
                               className={`w-full p-2.5 rounded-lg border text-left transition-all flex items-center justify-between cursor-pointer ${
                                 isSel
-                                  ? "bg-slate-800 border-lime-400 text-lime-300 ring-1 ring-lime-400/30"
-                                  : "bg-slate-900 border-slate-800/80 text-slate-200 hover:border-slate-700 hover:bg-slate-850"
+                                  ? "bg-slate-100 dark:bg-slate-800 border-lime-400 text-lime-700 dark:text-lime-300 ring-1 ring-lime-400/30"
+                                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800/80 text-slate-800 dark:text-slate-200 hover:border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:bg-slate-100 dark:bg-slate-800"
                               }`}
                             >
                               <div className="min-w-0 flex-1 pr-2">
@@ -661,12 +615,12 @@ export function AddRepairPartModal({
                                   {m.releaseYear ? `(${m.releaseYear})` : ""}
                                 </span>
                                 {m.modelCode && (
-                                  <span className="font-mono text-[11px] text-slate-400 break-all block">
+                                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 break-all block">
                                     {m.modelCode}
                                   </span>
                                 )}
                               </div>
-                              {isSel && <Check className="w-4 h-4 text-lime-400 shrink-0" />}
+                              {isSel && <Check className="w-4 h-4 text-lime-600 dark:text-lime-400 shrink-0" />}
                             </button>
                           );
                         })
@@ -674,34 +628,34 @@ export function AddRepairPartModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-3 bg-slate-950 p-4 rounded-xl border border-slate-800">
+                  <div className="space-y-3 bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <Label className="text-xs text-slate-300">Model Name</Label>
+                        <Label className="text-xs text-slate-700 dark:text-slate-300">Model Name</Label>
                         <Input
                           placeholder="e.g. Galaxy S24 Ultra or iPhone 15 Pro"
                           value={manualModelName}
                           onChange={(e) => setManualModelName(e.target.value)}
-                          className="bg-slate-900 border-slate-800 text-white text-xs h-9 mt-1"
+                          className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                         />
                       </div>
                       <div>
-                        <Label className="text-xs text-slate-300">Model Number / Code</Label>
+                        <Label className="text-xs text-slate-700 dark:text-slate-300">Model Number / Code</Label>
                         <Input
                           placeholder="e.g. SM-S928B or A3106"
                           value={manualModelCode}
                           onChange={(e) => setManualModelCode(e.target.value)}
-                          className="bg-slate-900 border-slate-800 text-white text-xs h-9 mt-1"
+                          className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                         />
                       </div>
                     </div>
                     <div>
-                      <Label className="text-xs text-slate-300">Release Year (Optional)</Label>
+                      <Label className="text-xs text-slate-700 dark:text-slate-300">Release Year (Optional)</Label>
                       <Input
                         placeholder="e.g. 2024"
                         value={manualYear}
                         onChange={(e) => setManualYear(e.target.value)}
-                        className="bg-slate-900 border-slate-800 text-white text-xs h-9 mt-1 max-w-[140px]"
+                        className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1 max-w-[140px]"
                       />
                     </div>
                   </div>
@@ -710,7 +664,7 @@ export function AddRepairPartModal({
                 {/* Flip / Fold Screen Placement Requirement */}
                 {isFoldOrFlip && category === "Screen" && (
                   <div className="p-3.5 rounded-xl bg-lime-500/10 border border-lime-500/30 space-y-2">
-                    <div className="text-xs font-semibold text-lime-300 flex items-center gap-1.5">
+                    <div className="text-xs font-semibold text-lime-700 dark:text-lime-300 flex items-center gap-1.5">
                       <Info className="w-4 h-4" /> Foldable Screen Placement Required
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -722,7 +676,7 @@ export function AddRepairPartModal({
                           className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
                             screenPlacement === pl
                               ? "bg-lime-400 text-slate-950 border-lime-400"
-                              : "bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-600"
+                              : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600"
                           }`}
                         >
                           {pl}
@@ -734,15 +688,15 @@ export function AddRepairPartModal({
               </div>
             )}
 
-            {/* STEP 4: QUALITY CARDS & QUICK ADJUSTMENTS */}
+            {/* STEP 4: CHOOSE QUALITY */}
             {step === 4 && (
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-base font-bold text-white">
-                    4. Choose Quality & Adjust Existing Stock
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    4. Choose Quality
                   </h3>
-                  <p className="text-xs text-slate-400">
-                    View on-hand counts for {activeShop?.shopName || "current store"} and stage corrections
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Select part quality and view current on-hand counts for {activeShop?.shopName || "current store"}
                   </p>
                 </div>
 
@@ -751,9 +705,6 @@ export function AddRepairPartModal({
                   {availableQualities.map((q) => {
                     const counts = getQualityCounts(q);
                     const isSelected = selectedQuality === q;
-                    const staged = stagedAdjustments[q];
-                    const displayCount = staged !== undefined ? staged : counts.onHand;
-                    const isStaged = staged !== undefined && staged !== counts.onHand;
 
                     return (
                       <div
@@ -761,12 +712,12 @@ export function AddRepairPartModal({
                         onClick={() => setSelectedQuality(q)}
                         className={`p-4 rounded-xl border text-left transition-all relative cursor-pointer ${
                           isSelected
-                            ? "bg-slate-850 border-lime-400 ring-1 ring-lime-400/40"
-                            : "bg-slate-900 border-slate-800 hover:border-slate-700"
+                            ? "bg-slate-100 dark:bg-slate-800 border-lime-400 ring-1 ring-lime-400/40"
+                            : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-sm text-white">{q}</span>
+                          <span className="font-bold text-sm text-slate-900 dark:text-white">{q}</span>
                           {isSelected && (
                             <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-lime-400 text-slate-950 uppercase tracking-wider">
                               Selected
@@ -774,100 +725,19 @@ export function AddRepairPartModal({
                           )}
                         </div>
 
-                        <div className="mt-4 flex items-end justify-between">
-                          <div>
-                            <div className="text-[11px] text-slate-400 font-medium">On Hand</div>
-                            <div className="text-2xl font-black text-white flex items-baseline gap-1.5">
-                              {displayCount}
-                              {isStaged && (
-                                <span className="text-xs text-lime-400 font-bold">
-                                  ({staged > counts.onHand ? `+${staged - counts.onHand}` : staged - counts.onHand})
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-slate-500 mt-0.5">
-                              {counts.reserved} reserved • {counts.available} available
-                            </div>
+                        <div className="mt-4">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">On Hand</div>
+                          <div className="text-2xl font-black text-slate-900 dark:text-white">
+                            {counts.onHand}
                           </div>
-
-                          {/* Quick adjustment stepper */}
-                          <div
-                            className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleStageAdjustment(q, -1)}
-                              className="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center transition-colors cursor-pointer"
-                              title="Decrease count"
-                            >
-                              <Minus className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleStageAdjustment(q, 1)}
-                              className="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center transition-colors cursor-pointer"
-                              title="Increase count"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            {counts.reserved} reserved • {counts.available} available
                           </div>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-
-                {/* Staged Adjustments Commit Section */}
-                {Object.keys(stagedAdjustments).length > 0 && (
-                  <div className="p-4 rounded-xl bg-slate-950 border border-lime-500/40 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-lime-300 flex items-center gap-1.5">
-                        <AlertTriangle className="w-4 h-4 text-lime-400" />
-                        Pending Stock Corrections (Must Commit Reason)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setStagedAdjustments({})}
-                        className="text-[11px] text-slate-400 hover:text-white"
-                      >
-                        Reset changes
-                      </button>
-                    </div>
-
-                    <div className="space-y-1 text-xs text-slate-300">
-                      {Object.entries(stagedAdjustments).map(([q, val]) => {
-                        const old = getQualityCounts(q as PartQuality).onHand;
-                        const diff = val - old;
-                        return (
-                          <div key={q} className="flex justify-between font-mono">
-                            <span>{q}:</span>
-                            <span>
-                              {old} units → <strong>{val} units</strong> ({diff >= 0 ? `+${diff}` : diff})
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <Input
-                        placeholder="Reason for adjustment (e.g. Audit correction, Damaged stock)..."
-                        value={adjustmentReason}
-                        onChange={(e) => setAdjustmentReason(e.target.value)}
-                        className="bg-slate-900 border-slate-700 text-white text-xs h-9 flex-1"
-                      />
-                      <Button
-                        type="button"
-                        onClick={handleSaveAdjustments}
-                        disabled={isSavingAdjustment}
-                        className="bg-lime-400 hover:bg-lime-500 text-slate-950 font-bold text-xs h-9 cursor-pointer"
-                      >
-                        {isSavingAdjustment ? "Saving..." : "Save Adjustments"}
-                      </Button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -875,8 +745,8 @@ export function AddRepairPartModal({
             {step === 5 && (
               <div className="space-y-5">
                 <div>
-                  <h3 className="text-base font-bold text-white">5. Add Stock Delivery Details</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">5. Add Stock Delivery Details</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Record new intake delivery units, cost, selling price and store allocation
                   </p>
                 </div>
@@ -884,31 +754,33 @@ export function AddRepairPartModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* SKU */}
                   <div>
-                    <Label className="text-xs text-slate-300 font-semibold">SKU Identifier</Label>
+                    <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">SKU Identifier</Label>
                     <Input
                       value={sku}
                       onChange={(e) => setSku(e.target.value)}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-9 font-mono mt-1"
+                      className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 font-mono mt-1"
                     />
                   </div>
 
-                  {/* Quantity to add */}
-                  <div>
-                    <Label className="text-xs text-slate-300 font-semibold">
-                      New Delivery Quantity (Adds new units)
-                    </Label>
-                    <Input
-                      type="number"
-                      min="1"
-                      value={deliveryQty}
-                      onChange={(e) => setDeliveryQty(Math.max(1, parseInt(e.target.value) || 1))}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1 font-bold"
-                    />
-                  </div>
+                  {/* Quantity to add (single-store only; multi-store uses Multi-Store Allocation below) */}
+                  {!hasMultiStore && (
+                    <div>
+                      <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">
+                        New Delivery Quantity (Adds new units)
+                      </Label>
+                      <Input
+                        type="number"
+                        min="1"
+                        value={deliveryQty}
+                        onChange={(e) => setDeliveryQty(Math.max(1, parseInt(e.target.value) || 1))}
+                        className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1 font-bold"
+                      />
+                    </div>
+                  )}
 
                   {/* Cost Price */}
                   <div>
-                    <Label className="text-xs text-slate-300 font-semibold">
+                    <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">
                       Cost Price per Unit (£ GBP)
                     </Label>
                     <Input
@@ -917,13 +789,13 @@ export function AddRepairPartModal({
                       placeholder="0.00"
                       value={costPrice}
                       onChange={(e) => setCostPrice(e.target.value)}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
+                      className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                     />
                   </div>
 
                   {/* Selling Price */}
                   <div>
-                    <Label className="text-xs text-slate-300 font-semibold">
+                    <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">
                       Selling Price per Unit (£ GBP)
                     </Label>
                     <Input
@@ -932,37 +804,52 @@ export function AddRepairPartModal({
                       placeholder="0.00"
                       value={sellingPrice}
                       onChange={(e) => setSellingPrice(e.target.value)}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
+                      className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                     />
                   </div>
 
                   {/* Supplier Name */}
                   <div>
-                    <Label className="text-xs text-slate-300 font-semibold">Supplier Name</Label>
+                    <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Supplier Name</Label>
                     <Input
                       placeholder="e.g. ReplaceBase, Mengtor, MobileSentrix"
                       value={supplierName}
                       onChange={(e) => setSupplierName(e.target.value)}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
+                      className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                     />
                   </div>
 
-                  {/* Supplier Stamp / Reference */}
+                  {/* Stamp / Unique Code */}
                   <div>
-                    <Label className="text-xs text-slate-300 font-semibold">
-                      Supplier Stamp / Invoice Reference (Text ID)
+                    <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">
+                      Stamp / Unique Code (Unicode supported)
                     </Label>
-                    <Input
-                      placeholder="e.g. RB-INV-99214"
-                      value={supplierStamp}
-                      onChange={(e) => setSupplierStamp(e.target.value)}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
-                    />
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <Input
+                        placeholder="e.g. ★ RB-99214 or STMP-8F3A"
+                        value={supplierStamp}
+                        onChange={(e) => setSupplierStamp(e.target.value)}
+                        className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 font-mono flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const code = `STMP-${Date.now().toString(36).toUpperCase().slice(-4)}${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+                          setSupplierStamp(code);
+                        }}
+                        className="h-9 px-2.5 text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
+                        title="Generate unique stamp code"
+                      >
+                        Generate
+                      </Button>
+                    </div>
                   </div>
 
                   {/* Min Stock Alert */}
                   <div>
-                    <Label className="text-xs text-slate-300 font-semibold">
+                    <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">
                       Minimum Stock Reminder Level
                     </Label>
                     <Input
@@ -970,26 +857,26 @@ export function AddRepairPartModal({
                       min="0"
                       value={minStockReminder}
                       onChange={(e) => setMinStockReminder(parseInt(e.target.value) || 0)}
-                      className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
+                      className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                     />
                   </div>
 
                   {/* Category Specific extra field */}
                   {["Screen", "Back cover", "Housing", "Touch / Digitiser"].includes(category) && (
                     <div>
-                      <Label className="text-xs text-slate-300 font-semibold">Colour</Label>
+                      <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Colour</Label>
                       <Input
                         placeholder="e.g. Black, Silver, Titanium Natural"
                         value={color}
                         onChange={(e) => setColor(e.target.value)}
-                        className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
+                        className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                       />
                     </div>
                   )}
 
                   {["Camera", "Speaker"].includes(category) && (
                     <div>
-                      <Label className="text-xs text-slate-300 font-semibold">Position</Label>
+                      <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Position</Label>
                       <div className="grid grid-cols-2 gap-2 mt-1">
                         {(category === "Camera" ? ["Front", "Rear"] : ["Top", "Bottom"]).map((pos) => (
                           <button
@@ -999,7 +886,7 @@ export function AddRepairPartModal({
                             className={`py-1.5 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
                               position === pos
                                 ? "bg-lime-400 text-slate-950 border-lime-400"
-                                : "bg-slate-950 text-slate-300 border-slate-800"
+                                : "bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800"
                             }`}
                           >
                             {pos}
@@ -1011,11 +898,11 @@ export function AddRepairPartModal({
 
                   {category === "Buttons" && (
                     <div>
-                      <Label className="text-xs text-slate-300 font-semibold">Button Type</Label>
+                      <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Button Type</Label>
                       <select
                         value={buttonType}
                         onChange={(e) => setButtonType(e.target.value as any)}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-lg text-white text-xs h-9 px-2 mt-1"
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-white text-xs h-9 px-2 mt-1"
                       >
                         <option value="Volume up">Volume up</option>
                         <option value="Volume down">Volume down</option>
@@ -1027,52 +914,50 @@ export function AddRepairPartModal({
 
                   {category === "Flex cable" && (
                     <div>
-                      <Label className="text-xs text-slate-300 font-semibold">Flex Subtype</Label>
+                      <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Flex Subtype</Label>
                       <Input
                         placeholder="e.g. Power flex, Volume flex, Sensor flex"
                         value={flexSubtype}
                         onChange={(e) => setFlexSubtype(e.target.value)}
-                        className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
+                        className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                       />
                     </div>
                   )}
 
                   {category === "Charging port" && (
                     <div>
-                      <Label className="text-xs text-slate-300 font-semibold">Port Connector Type</Label>
+                      <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Port Connector Type</Label>
                       <Input
                         placeholder="e.g. USB-C, Lightning, Micro-USB"
                         value={chargingPortType}
                         onChange={(e) => setChargingPortType(e.target.value)}
-                        className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
+                        className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                       />
                     </div>
                   )}
 
                   {category === "Other parts" && (
                     <div>
-                      <Label className="text-xs text-slate-300 font-semibold">Part Description Name</Label>
+                      <Label className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Part Description Name</Label>
                       <Input
                         placeholder="e.g. SIM Tray, NFC Antenna Coil, Ear Mesh"
                         value={partName}
                         onChange={(e) => setPartName(e.target.value)}
-                        className="bg-slate-950 border-slate-800 text-white text-xs h-9 mt-1"
+                        className="bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs h-9 mt-1"
                       />
                     </div>
                   )}
                 </div>
 
                 {/* Multi-store allocation if user has multiple stores */}
-                {shops && shops.length > 1 && (
-                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                {hasMultiStore && (
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-bold text-white flex items-center gap-1.5">
-                        <Store className="w-4 h-4 text-lime-400" /> Multi-Store Allocation
+                      <Label className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <Store className="w-4 h-4 text-lime-600 dark:text-lime-400" /> Multi-Store Allocation
                       </Label>
-                      <span className="text-[11px] text-slate-400">
-                        Allocated:{" "}
-                        {allocations.reduce((sum, a) => sum + (Number(a.quantity) || 0), 0)} /{" "}
-                        {deliveryQty}
+                      <span className="text-[11px] font-semibold text-lime-600 dark:text-lime-400">
+                        Total Units: {effectiveDeliveryQty}
                       </span>
                     </div>
 
@@ -1083,9 +968,9 @@ export function AddRepairPartModal({
                         return (
                           <div
                             key={shop._id}
-                            className="flex items-center justify-between text-xs py-1.5 px-3 bg-slate-900 rounded-lg border border-slate-800"
+                            className="flex items-center justify-between text-xs py-1.5 px-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"
                           >
-                            <span className="font-semibold text-slate-200">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
                               {shop.shopName} ({shop.storeCode || "Store"})
                             </span>
                             <div className="flex items-center gap-2">
@@ -1103,9 +988,9 @@ export function AddRepairPartModal({
                                     return filtered;
                                   });
                                 }}
-                                className="w-20 bg-slate-950 border-slate-700 text-white text-xs h-8 text-right font-mono"
+                                className="w-20 bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs h-8 text-right font-mono"
                               />
-                              <span className="text-slate-400">units</span>
+                              <span className="text-slate-500 dark:text-slate-400">units</span>
                             </div>
                           </div>
                         );
@@ -1118,14 +1003,14 @@ export function AddRepairPartModal({
           </div>
 
           {/* Footer Actions */}
-          <div className="sticky bottom-0 bg-slate-900/95 backdrop-blur-md px-6 py-4 border-t border-slate-800 flex items-center justify-between">
+          <div className="sticky bottom-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
             {step > 1 ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setStep((s) => (s - 1) as any)}
-                className="bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 hover:text-white cursor-pointer"
+                className="bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:text-white cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4 mr-1.5" /> Back
               </Button>
@@ -1135,7 +1020,7 @@ export function AddRepairPartModal({
                 variant="ghost"
                 size="sm"
                 onClick={onClose}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:text-white cursor-pointer"
               >
                 Cancel
               </Button>
@@ -1177,53 +1062,61 @@ export function AddRepairPartModal({
 
       {/* Review Dialog */}
       <Dialog open={showReviewDialog} onOpenChange={setShowReviewDialog}>
-        <DialogContent className="max-w-md bg-slate-900 border border-slate-800 text-white rounded-2xl p-6 shadow-2xl">
+        <DialogContent className="sm:max-w-md block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-2xl p-6 shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-white flex items-center gap-2">
-              <Truck className="w-5 h-5 text-lime-400" /> Confirm Stock Delivery Intake
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Truck className="w-5 h-5 text-lime-600 dark:text-lime-400" /> Confirm Stock Delivery Intake
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-3.5 my-3 text-xs bg-slate-950 p-4 rounded-xl border border-slate-800">
-            <div className="flex justify-between py-1 border-b border-slate-800">
-              <span className="text-slate-400">Component:</span>
-              <span className="font-semibold text-white">
+          <div className="space-y-3.5 my-3 text-xs bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Component:</span>
+              <span className="font-semibold text-slate-900 dark:text-white">
                 {category} ({selectedQuality})
               </span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800">
-              <span className="text-slate-400">Compatible Model:</span>
-              <span className="font-semibold text-white truncate max-w-[220px]">
+            <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Compatible Model:</span>
+              <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[220px]">
                 {activeModelTitle}
               </span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800">
-              <span className="text-slate-400">SKU:</span>
-              <span className="font-mono text-lime-300 font-semibold">{sku}</span>
+            <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">SKU:</span>
+              <span className="font-mono text-lime-700 dark:text-lime-300 font-semibold">{sku}</span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800">
-              <span className="text-slate-400">New Units Added:</span>
-              <span className="font-black text-white text-sm">+{deliveryQty} units</span>
+            {supplierStamp.trim() && (
+              <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-800">
+                <span className="text-slate-500 dark:text-slate-400">Stamp / Unique Code:</span>
+                <span className="font-mono text-slate-900 dark:text-white font-semibold">
+                  {supplierStamp.trim()}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">New Units Added:</span>
+              <span className="font-black text-slate-900 dark:text-white text-sm">+{effectiveDeliveryQty} units</span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800">
-              <span className="text-slate-400">Cost per unit:</span>
-              <span className="font-semibold text-white">£{parseFloat(costPrice || "0").toFixed(2)}</span>
+            <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Cost per unit:</span>
+              <span className="font-semibold text-slate-900 dark:text-white">£{parseFloat(costPrice || "0").toFixed(2)}</span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800">
-              <span className="text-slate-400">Total Purchase Value:</span>
-              <span className="font-bold text-lime-400">
-                £{(deliveryQty * (parseFloat(costPrice) || 0)).toFixed(2)}
+            <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Total Purchase Value:</span>
+              <span className="font-bold text-lime-600 dark:text-lime-400">
+                £{(effectiveDeliveryQty * (parseFloat(costPrice) || 0)).toFixed(2)}
               </span>
             </div>
-            <div className="flex justify-between py-1 border-b border-slate-800">
-              <span className="text-slate-400">Part Selling Price:</span>
-              <span className="font-semibold text-white">
+            <div className="flex justify-between py-1 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Part Selling Price:</span>
+              <span className="font-semibold text-slate-900 dark:text-white">
                 £{parseFloat(sellingPrice || "0").toFixed(2)}
               </span>
             </div>
             <div className="flex justify-between py-1">
-              <span className="text-slate-400">Receiving Store:</span>
-              <span className="font-semibold text-white">
+              <span className="text-slate-500 dark:text-slate-400">Receiving Store:</span>
+              <span className="font-semibold text-slate-900 dark:text-white">
                 {activeShop?.shopName || "Active Store"}
               </span>
             </div>
@@ -1234,7 +1127,7 @@ export function AddRepairPartModal({
               type="button"
               variant="outline"
               onClick={() => setShowReviewDialog(false)}
-              className="flex-1 bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700 hover:text-white"
+              className="flex-1 bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:text-white"
             >
               Back to Edit
             </Button>

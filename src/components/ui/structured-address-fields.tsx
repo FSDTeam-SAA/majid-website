@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   AddressAutocomplete,
@@ -36,8 +36,10 @@ function toAddressValue({
   postcode,
   country,
 }: AddressParts) {
-  const streetLine = [buildingNumber, street].filter(Boolean).join(" ");
-  return [streetLine, postcode, country || "United Kingdom"]
+  const streetLine = [buildingNumber.trim(), street.trim()]
+    .filter(Boolean)
+    .join(" ");
+  return [streetLine, postcode.trim(), country.trim()]
     .filter(Boolean)
     .join(", ");
 }
@@ -80,11 +82,24 @@ export function StructuredAddressFields({
   disabled,
 }: StructuredAddressFieldsProps) {
   const fieldId = useId();
-  const address = splitAddress(value);
+  const [address, setAddress] = useState<AddressParts>(() =>
+    splitAddress(value),
+  );
   const [searchQuery, setSearchQuery] = useState("");
+  const lastEmittedRef = useRef<string>(value);
+
+  useEffect(() => {
+    if (value !== lastEmittedRef.current) {
+      lastEmittedRef.current = value;
+      setAddress(splitAddress(value));
+    }
+  }, [value]);
 
   const updateAddress = (nextAddress: AddressParts) => {
-    onChange(toAddressValue(nextAddress));
+    setAddress(nextAddress);
+    const nextValue = toAddressValue(nextAddress);
+    lastEmittedRef.current = nextValue;
+    onChange(nextValue);
   };
 
   const updateField = (field: keyof AddressParts, fieldValue: string) => {
@@ -181,7 +196,7 @@ export function StructuredAddressFields({
           </Label>
           <Input
             id={`${fieldId}-country`}
-            value={address.country || "United Kingdom"}
+            value={address.country}
             onChange={(event) => updateField("country", event.target.value)}
             placeholder="United Kingdom"
             disabled={disabled}

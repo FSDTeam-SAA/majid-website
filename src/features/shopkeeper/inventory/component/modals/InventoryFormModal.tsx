@@ -1803,6 +1803,10 @@ export function InventoryFormModal({
       joinedValue as CreateInventoryInput[typeof field],
       options,
     );
+    setCategoryAttrs((prev) => ({
+      ...prev,
+      [field]: joinedValue,
+    }));
   };
 
   const handleAddCustomer = async () => {
@@ -2185,6 +2189,21 @@ export function InventoryFormModal({
     if (resolvedBarcode) {
       handleManualBarcodeSubmit(resolvedBarcode);
       return;
+    }
+
+    const suggestionColor = extractColorFromProduct(product);
+    const suggestionStorage = extractStorageFromProduct(product);
+    if (suggestionColor) {
+      syncMultiValueField("color", [suggestionColor], {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+    if (suggestionStorage) {
+      syncMultiValueField("storage", [suggestionStorage], {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
     }
 
     const nextImages =
