@@ -1,0 +1,65 @@
+/*
+ * Dark-mode fixes for the landing page.
+ * The source design only partly styled dark mode: several sections kept hard-coded
+ * light backgrounds while their text switched to the light dark-mode ink colour
+ * (invisible text), or were white cards with light headings. These rules fix that.
+ * Loaded after landing.css; dark mode is the app's `.dark` class (next-themes).
+ */
+
+/* --- "Important warning" / risk report ------------------------------------ */
+.dark .lp .zsr:before {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 50%, #ff6b6b1f, #ff6b6b0a 55%, transparent 80%),
+    linear-gradient(180deg, transparent, #1a1420 20%, #20141f 50%, #1a1420 80%, transparent) !important;
+}
+.dark .lp .zsr:after { border-color: #ff6b6b2e !important; }
+.dark .lp .zrk {
+  background: linear-gradient(115deg, #131b2e 0, #1f1824 50%, #2d1a26 100%) !important;
+  border-color: #6b2c37 !important;
+}
+.dark .lp .zwash { background: linear-gradient(115deg, #ff6b6b10, #ff4d4d22) !important; }
+.dark .lp .zw { background: #4a1f27; color: #ff9d9d; }
+.dark .lp .zbl svg { stroke: #ff7b7f; }
+.dark .lp .zrk .zrr {
+  box-shadow: 0 24px 60px #0008, 0 0 0 1px #6b2c37;
+}
+.dark .lp .zri.r { background: #3a1d26; color: #ff7b7f; }
+.dark .lp .zri.g { background: #14301e; color: #5fd070; }
+.dark .lp .zrk .zrr .zri.r { animation-name: lp-zrb-dark; }
+@keyframes lp-zrb-dark {
+  0%, 100% { background: #3a1d26; }
+  15%, 45% { background: #54212d; }
+}
+.dark .lp .zrr h4 svg { stroke: #ff7b7f; }
+
+/* --- Platform pill ("Much more than a device check") ---------------------- */
+.dark .lp .zqe {
+  background: #c3f55a1f;
+  border-color: #92cc4166;
+  color: #c3f55a;
+  box-shadow: none;
+}
+
+/* --- "Two ways to use IMOSCAN" cards (were white with white headings) ----- */
+.dark .lp .twc {
+  background: var(--card);
+  border-color: var(--line);
+  box-shadow: 0 18px 40px -28px #000a;
+}
+.dark .lp .twc:hover { border-color: #3a4a6b; box-shadow: 0 24px 44px -26px #2f6ce680; }
+.dark .lp .twc.s:hover { border-color: #5b8a24; box-shadow: 0 24px 44px -26px #6fbf1a66; }
+.dark .lp .twc h3,
+.dark .lp .twc li b { color: var(--ink); }
+.dark .lp .twc p,
+.dark .lp .twc li span { color: var(--mute); }
+.dark .lp .twi { background: #1d2f5c; }
+.dark .lp .twc.s .twi { background: #27401a; }
+.dark .lp .twi svg { stroke: #8fb4ff; }
+.dark .lp .twc.s .twi svg { stroke: #c3f55a; }
+.dark .lp .twt em { color: #8fb4ff; }
+.dark .lp .twc.s .twt em { color: #c3f55a; }
+.dark .lp .twc li i { background: #1d2f5c; color: #a9c4ff; }
+.dark .lp .twc.s li i { background: #27401a; color: #c3f55a; }
+.dark .lp .twc li .twtc { background: #ffffff12; color: var(--mute); }
+.dark .lp .twc.s .twb { box-shadow: 0 0 0 1px #ffffff2e; }
+.dark .lp .twh .twe { box-shadow: 0 8px 22px #8be82a24; }
