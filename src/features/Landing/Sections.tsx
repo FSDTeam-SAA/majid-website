@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties as CSS } from "react";
 import Icon from "./Icon";
+import { FEATURES } from "./FeaturePages";
 
 const SHOPS = [
   "MKD",
@@ -148,7 +149,7 @@ export function RiskWarning() {
   );
 }
 
-export function Platform() {
+export function Platform({ onOpen }: { onOpen: (key: string) => void }) {
   return (
     <section className="zs" id="platform">
       <div className="zqh zv">
@@ -263,102 +264,31 @@ export function Platform() {
         </div>
       </div>
       <div className="zqg">
-        <div className="zqt zv c-l" style={{ "--d": "0.0s" } as CSS}>
-          <i>
-            <Icon n="box" />
-          </i>
-          <h4>Inventory</h4>
-          <p>
-            Plugged into a world product catalogue: pick the model and specs,
-            images and barcodes fill in.
-          </p>
-        </div>
-        <div className="zqt zv c-b" style={{ "--d": "0.08s" } as CSS}>
-          <i>
-            <Icon n="wrench" />
-          </i>
-          <h4>Repairs</h4>
-          <p>Book in, track live, notify customers by SMS and email.</p>
-        </div>
-        <div className="zqt zv c-v" style={{ "--d": "0.16s" } as CSS}>
-          <i>
-            <Icon n="cart" />
-          </i>
-          <h4>EPOS and checkout</h4>
-          <p>Walk-in, repair, delivery, online and returns. Nothing to type.</p>
-        </div>
-        <div className="zqt zv c-t" style={{ "--d": "0.24s" } as CSS}>
-          <i>
-            <Icon n="nfc" />
-          </i>
-          <h4>NFC attendance</h4>
-          <p>Staff tap in and out. See who is working right now.</p>
-        </div>
-        <div className="zqt zv c-a" style={{ "--d": "0.0s" } as CSS}>
-          <i>
-            <Icon n="star" />
-          </i>
-          <h4>Score+</h4>
-          <p>
-            Turn happy customers into local reviews. You choose who is asked.
-          </p>
-        </div>
-        <div className="zqt zv c-l" style={{ "--d": "0.08s" } as CSS}>
-          <i>
-            <Icon n="doc" />
-          </i>
-          <h4>Smart invoices</h4>
-          <p>Auto-filled, QR-verified, sent by email, SMS or print.</p>
-        </div>
-        <div className="zqt zv c-b" style={{ "--d": "0.16s" } as CSS}>
-          <i>
-            <Icon n="bolt" />
-          </i>
-          <h4>AI business insights</h4>
-          <p>
-            AI-powered insights on sales, stock and staff, so you know what to
-            do next.
-          </p>
-        </div>
-        <div className="zqt zv c-v" style={{ "--d": "0.24s" } as CSS}>
-          <i>
-            <Icon n="chart" />
-          </i>
-          <h4>Live trade-in prices</h4>
-          <p>Type the model. See market value, offer and margin.</p>
-        </div>
-        <div className="zqt zv c-t" style={{ "--d": "0.0s" } as CSS}>
-          <i>
-            <Icon n="store" />
-          </i>
-          <h4>Multi-store control</h4>
-          <p>All shops, sales, cash and staff live from one screen.</p>
-        </div>
-        <div className="zqt zv c-a" style={{ "--d": "0.08s" } as CSS}>
-          <em className="zqb zqs">COMING SOON</em>
-          <i>
-            <Icon n="globe" />
-          </i>
-          <h4>E-commerce site</h4>
-          <p>A ready-made online shop that syncs with your stock.</p>
-        </div>
-        <div className="zqt zv c-l" style={{ "--d": "0.16s" } as CSS}>
-          <i>
-            <Icon n="badge" />
-          </i>
-          <h4>Certificates and warranty</h4>
-          <p>Verified certificates and warranty records for every sale.</p>
-        </div>
-        <div className="zqt zv c-v" style={{ "--d": "0.0s" } as CSS}>
-          <i>
-            <Icon n="rpt" />
-          </i>
-          <h4>Automated reports</h4>
-          <p>
-            A daily report emailed to you every day, plus a monthly deep dive
-            with business insights and a health score.
-          </p>
-        </div>
+        {FEATURES.map((f, i) => (
+          <div
+            key={f.key}
+            className={`zqt zv ${f.tone}`}
+            style={{ "--d": `${(i % 4) * 0.08}s` } as CSS}
+            role="button"
+            tabIndex={0}
+            aria-haspopup="dialog"
+            aria-label={`${f.title}: learn more`}
+            onClick={() => onOpen(f.key)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onOpen(f.key);
+              }
+            }}
+          >
+            {f.soon && <em className="zqb zqs">COMING SOON</em>}
+            <i>
+              <Icon n={f.icon} />
+            </i>
+            <h4>{f.title}</h4>
+            <p>{f.blurb}</p>
+          </div>
+        ))}
       </div>
     </section>
   );

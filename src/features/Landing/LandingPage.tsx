@@ -9,6 +9,7 @@ import Features from "./Features";
 import Valuation from "./Valuation";
 import ScorePlus from "./ScorePlus";
 import BookDemoModal from "./BookDemoModal";
+import FeaturePage, { FEATURES } from "./FeaturePages";
 import {
   Marquee,
   HowItWorks,
@@ -30,6 +31,64 @@ export default function LandingPage() {
   const [demoOpen, setDemoOpen] = useState(false);
   const openDemo = useCallback(() => setDemoOpen(true), []);
   const closeDemo = useCallback(() => setDemoOpen(false), []);
+
+  // feature detail pages: opened from the platform grid, closed with the back
+  // button, Esc or the browser's Back (each page gets its own history entry)
+  const [featureKey, setFeatureKey] = useState<string | null>(null);
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const lastTile = useRef<HTMLElement | null>(null);
+  const feature = FEATURES.find((f) => f.key === shownKey) ?? null;
+
+  const openFeature = useCallback((key: string) => {
+    lastTile.current = document.activeElement as HTMLElement | null;
+    setShownKey(key);
+    setFeatureKey(key);
+    if (history.state?.lpFeature !== key) {
+      history.pushState(
+        { ...history.state, lpFeature: key },
+        "",
+        `#feature-${key}`,
+      );
+    }
+  }, []);
+
+  const closeFeature = useCallback(() => {
+    if (history.state?.lpFeature) history.back();
+    else {
+      // opened from a shared link: there is no entry of ours to go back to
+      history.replaceState(
+        history.state,
+        "",
+        location.pathname + location.search,
+      );
+      setFeatureKey(null);
+    }
+  }, []);
+
+  const demoFromFeature = useCallback(() => {
+    closeFeature();
+    setDemoOpen(true);
+  }, [closeFeature]);
+
+  useEffect(() => {
+    const sync = () => {
+      const m = location.hash.match(/^#feature-([\w-]+)$/);
+      const key = m && FEATURES.some((f) => f.key === m[1]) ? m[1] : null;
+      if (key) setShownKey(key);
+      setFeatureKey(key);
+    };
+    sync(); // open straight away when the page is loaded with a feature link
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  // hand focus back to the tile that opened the page
+  useEffect(() => {
+    if (featureKey === null && lastTile.current) {
+      lastTile.current.focus({ preventScroll: true });
+      lastTile.current = null;
+    }
+  }, [featureKey]);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -117,7 +176,7 @@ export default function LandingPage() {
       <Marquee />
       <HowItWorks />
       <RiskWarning />
-      <Platform />
+      <Platform onOpen={openFeature} />
       <Audience />
       <Features />
       <Valuation />
@@ -127,6 +186,12 @@ export default function LandingPage() {
       <Pricing />
       <FinalCta />
       <LandingFooter />
+      <FeaturePage
+        feature={feature}
+        open={featureKey !== null}
+        onClose={closeFeature}
+        onDemo={demoFromFeature}
+      />
       <BookDemoModal open={demoOpen} onClose={closeDemo} />
     </div>
   );

@@ -1817,3 +1817,21 @@ background:radial-gradient(ellipse 50% 50% at 50% 50%,#b9ead4cc 0,#d6f4b266 50%,
 }
 @keyframes lp-axbob{0%,100%{translate:0 0}50%{translate:0 -5px}}
 @media(prefers-reduced-motion:reduce){.lp .axw.s3 .axc{animation:none}}
+/* important warning: red pulse waves.
+   The rings used to be clipped by the card (overflow:hidden) and the section-level
+   wave sat at z-index:-1 with no stacking context, so it painted under the page
+   background. Waves now run their full length, evenly spaced, from one shared centre. */
+.lp .zsr{--wx:calc(50% + min(1192px,100vw - 48px)*.26);--wy:50%;isolation:isolate;overflow-x:visible;overflow-y:clip}
+.lp .zrk{overflow:visible!important}
+.lp .zwash{border-radius:inherit}
+.lp .zpu{right:24%;top:50%;width:360px;height:360px;margin:-180px -180px 0 0;border:1.5px solid #ff4d4dcc!important;background:radial-gradient(circle,#ff4d4d24 0,#ff4d4d0a 55%,transparent 70%)!important;opacity:0;transform:scale(.4);animation:lp-zwave 3.3s cubic-bezier(.22,.61,.36,1) infinite!important;will-change:transform,opacity}
+.lp .zpu:nth-child(1){animation-delay:0s!important}
+.lp .zpu:nth-child(2){animation-delay:-1.1s!important}
+.lp .zpu:nth-child(3){animation-delay:-2.2s!important}
+@keyframes lp-zwave{0%{transform:scale(.4);opacity:0}8%{opacity:.9}55%{opacity:.45}100%{transform:scale(3.4);opacity:0}}
+.lp .zsr:after{left:var(--wx);top:var(--wy);width:700px;height:700px;margin:-350px 0 0 -350px;border:1.5px solid #ff4d4d66!important;animation:lp-zbig 3.3s cubic-bezier(.22,.61,.36,1) -.55s infinite}
+@keyframes lp-zbig{0%{transform:scale(.3);opacity:0}10%{opacity:.7}100%{transform:scale(2.6);opacity:0}}
+.dark .lp .zpu{border-color:#ff6b6bb3!important;background:radial-gradient(circle,#ff6b6b1f 0,#ff6b6b08 55%,transparent 70%)!important}
+.dark .lp .zsr:after{border-color:#ff6b6b4d!important}
+@media(max-width:980px){.lp .zsr{--wx:50%;--wy:70%}.lp .zpu{right:50%;top:70%;width:300px;height:300px;margin:-150px -150px 0 0}}
+@media(prefers-reduced-motion:reduce){.lp .zpu,.lp .zsr:after{animation:none!important;display:none}}
